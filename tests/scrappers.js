@@ -63,8 +63,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check('host gets a link', await until(host, `document.getElementById('lobbyLink').value.includes('join=')`));
   const link = await host.evaluate(`document.getElementById('lobbyLink').value`);
   const guest = await open(ctx, link);
-  const guest2 = await open(ctx, link);
-  check('both guests show up in the lobby', await until(host, `document.querySelectorAll('#seats .seat:not(.empty)').length===3`, 8000)
+  const guest2 = await open(ctx, BASE + '?net=local');
+  await guest2.fill('#joinCode', await host.evaluate('Net.code')); await guest2.click('#btnJoin');
+  check('both guests show up in the lobby (link and typed code)', await until(host, `document.querySelectorAll('#seats .seat:not(.empty)').length===3`, 8000)
     && await until(guest, `document.querySelectorAll('#seats .seat:not(.empty)').length===3`));
   await host.bringToFront(); await host.click('#btnStart');
   check('all three tabs start the same match', await until(host, `G.mode==='online' && G.players.length===3`) && await until(guest, `G.mode==='online' && G.players.length===3`) && await until(guest2, `G.players.length===3 && G.round===1`));

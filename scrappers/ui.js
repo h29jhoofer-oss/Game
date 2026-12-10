@@ -60,6 +60,15 @@ const UI = (() => {
     });
     $('btnOnline').onclick = () => { SFX.init(); SFX.click(); hostRoom(); };
     $('btnBot').onclick = () => { SFX.init(); SFX.click(); startBot(); };
+    // join a room someone else made: type its code, or paste the whole link
+    const tryJoin = () => {
+      const raw = $('joinCode').value.trim(), m = raw.match(/join=([A-Za-z0-9]+)/);
+      const code = (m ? m[1] : raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length !== 5) { const el = $('joinCode'); el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad'); toast('Room codes are 5 letters, like G5A7N'); el.focus(); return; }
+      SFX.init(); SFX.click(); $('joinCode').value = ''; $('joinCode').blur(); joinRoom(code);
+    };
+    $('btnJoin').onclick = tryJoin;
+    $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') tryJoin(); });
     $('btnCancel').onclick = () => { SFX.click(); toMenu(); };
     $('btnCopy').onclick = copyLink;
     $('btnAddBot').onclick = () => { SFX.click(); addBotSeat(); };

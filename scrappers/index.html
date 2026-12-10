@@ -137,6 +137,13 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .lvlup { font-family: var(--font); font-size: 30px; color: var(--sun); animation: slam .5s cubic-bezier(.3,1.6,.5,1); }
 .res-btns { display: flex; justify-content: center; gap: 16px; }
 .diff .sep { width: 10px; }
+.joinrow { display: flex; gap: 10px; margin-top: -8px; align-items: stretch; }
+.joinrow input { width: 190px; font-family: var(--font); font-size: 24px; letter-spacing: 4px; text-transform: uppercase; text-align: center; background: rgba(255,255,255,.08); color: var(--paper); border: 3px dashed rgba(255,255,255,.25); border-radius: 14px; padding: 6px 10px; outline: none; }
+.joinrow input:focus { border-color: var(--mint); border-style: solid; }
+.joinrow input::placeholder { color: rgba(255,255,255,.35); letter-spacing: 2px; font-size: 18px; }
+.joinrow input.bad { animation: shakeX .35s; border-color: #ff4f6a; }
+.joinrow .btn { font-size: 20px; padding: 8px 18px 10px; }
+@keyframes shakeX { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
 .lobby-btns { display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
 .lobby-btns .btn { font-size: 22px; padding: 10px 20px 12px; }
 .seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 6px 0 18px; }
@@ -176,7 +183,8 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
       <h1 class="logo" id="logo"></h1>
       <div class="tagline">A 2–4 player brawl where <b>losing a round makes you stronger.</b><br>Pick cards. Build something ridiculous. Blast your friends.</div>
       <div class="menu-buttons">
-        <button class="btn hot big" id="btnOnline">⚔ Play friends<span class="sub">up to 4 players · get a link to send them</span></button>
+        <button class="btn hot big" id="btnOnline">⚔ Host a game<span class="sub">up to 4 players · create a room, send the link</span></button>
+        <div class="joinrow"><input id="joinCode" maxlength="80" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button class="btn" id="btnJoin">Join game</button></div>
         <button class="btn mint" id="btnBot">🤖 Practice vs bots</button>
         <div class="diff" id="diff"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button><span class="sep"></span><button data-n="1">1 bot</button><button data-n="2">2 bots</button><button data-n="3">3 bots</button></div>
       </div>

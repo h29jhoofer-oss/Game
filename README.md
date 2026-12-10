@@ -37,8 +37,9 @@ in view.
 
 **Play:** https://h29jhoofer-oss.github.io/Game/scrappers/
 
-- **Play friends:** click *Play friends*, copy the link, and send it to up to 3 people. Everyone who
-  opens it shows up in your lobby; fill empty seats with bots if you like, then press *Start match*.
+- **Play friends:** click *Host a game*, copy the link, and send it to up to 3 people. Everyone who
+  opens it shows up in your lobby (friends can also type the 5-letter room code into the *Join game*
+  box on the menu); fill empty seats with bots if you like, then press *Start match*.
   It runs peer-to-peer in the browser (your browser hosts the room), so no accounts or installs are
   needed. If someone leaves mid-match, the rest keep playing.
 - **Practice vs bots:** 1–3 bots, Easy, Normal or Hard.
