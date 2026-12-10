@@ -153,7 +153,7 @@ function later(sec, fn) { G.tasks.push({ at: performance.now() + sec * 1000, fn 
 // ---------------------------------------------------------------- input
 const keys = {};
 const mouse = { x: W / 2, y: H / 2, l: false };
-const pressQ = { jump: 0, block: 0, reload: 0 };
+const pressQ = { jump: 0, block: 0, reload: 0, fire: 0 };
 let padState = { mx: 0, ax: 0, ay: 0, fire: false, jump: false, block: false, use: false };
 let canvas, ctx, stageScale = 1, dpr = 1;
 
@@ -170,7 +170,7 @@ function setupInput() {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
-  addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = false; padPrev.f = false; });
   canvas.addEventListener('mousemove', e => toWorld(e));
   addEventListener('mousemove', e => toWorld(e));
   canvas.addEventListener('mousedown', e => {
@@ -178,7 +178,7 @@ function setupInput() {
     if (e.button === 0) mouse.l = true;
     if (e.button === 2) pressQ.block++;
   });
-  addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; });
+  addEventListener('mouseup', e => { if (e.button === 0 && mouse.l) { mouse.l = false; pressQ.fire++; } });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 }
 function toWorld(e) {
@@ -196,11 +196,12 @@ function pollPad() {
   padState.mx = Math.abs(ax) > 0.25 ? ax : (btn(14) ? -1 : btn(15) ? 1 : 0);
   if (Math.hypot(rx, ry) > 0.35) { padState.ax = rx; padState.ay = ry; padState.use = true; }
   padState.fire = btn(7) || btn(5);
+  if (padPrev.f && !padState.fire) pressQ.fire++;
   const j = btn(0), b = btn(6) || btn(4) || btn(1), rl = btn(2);
   if (j && !padPrev.j) pressQ.jump++;
   if (b && !padPrev.b) pressQ.block++;
   if (rl && !padPrev.rl) pressQ.reload++;
-  padState.jump = j; padPrev = { j, b, rl };
+  padState.jump = j; padPrev = { j, b, rl, f: padState.fire };
   if (padState.mx || j || padState.fire) padState.use = padState.use || Math.hypot(rx, ry) > 0.35;
 }
 function humanInput(p) {
@@ -211,9 +212,9 @@ function humanInput(p) {
   if (padState.use && Math.hypot(padState.ax, padState.ay) > 0.35) aim = Math.atan2(padState.ay, padState.ax);
   const inp = {
     mx, aim, jumpPress: pressQ.jump > 0, jumpHeld: !!(keys.KeyW || keys.Space || keys.ArrowUp || padState.jump),
-    fire: mouse.l || padState.fire, block: pressQ.block > 0, reload: pressQ.reload > 0,
+    aiming: mouse.l || padState.fire, fire: pressQ.fire > 0, block: pressQ.block > 0, reload: pressQ.reload > 0,
   };
-  pressQ.jump = pressQ.block = pressQ.reload = 0;
+  pressQ.jump = pressQ.block = pressQ.reload = pressQ.fire = 0;
   return inp;
 }
 
@@ -399,7 +400,7 @@ function handleFlow(m) {
 function beginRound(mi, n) {
   G.mapIdx = mi; G.map = buildArena(mi, G.players.length); G.round = n;
   G.phase = 'countdown'; G.phaseT = 0; G.bullets = []; G.roundEnding = false; G.mapT = 0; G.wipeT = 0; G.camSnap = true;
-  pressQ.jump = pressQ.block = pressQ.reload = 0;
+  pressQ.jump = pressQ.block = pressQ.reload = pressQ.fire = 0; mouse.l = false;
   G.wipeColor = G.map.bg[1]; G.banner = null; G.ko = 0; G.countdownSaid = -1; G.timeScale = 1; G.slowT = 0; G.zoomT = 0;
   G.players.forEach((p, i) => {
     p.st = computeStats(p.cards); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
@@ -470,7 +471,13 @@ function updateLocal(p, inp, dt) {
   if (p.ammo < s.ammo && p.reloadT <= 0 && p.idleFire > 1.6) p.reloadT = s.reload;
   const canShoot = G.phase === 'fight';
   if (p.burstQ > 0) { p.burstT -= dt; if (p.burstT <= 0 && canShoot) { fireVolley(p); p.burstQ--; p.burstT = 0.07; } }
-  if (inp.fire && canShoot && p.fireCd <= 0 && p.ammo > 0 && p.burstQ === 0) {
+  p.aiming = !!inp.aiming && p.ctrl === 'human';
+  if (p.aiming) p.aimT = (p.aimT || 0) + dt; else if (!inp.fire) p.aimT = 0;
+  if (inp.fire) p.fireBuf = p.ctrl === 'human' ? 0.3 : 0.02;
+  p.fireBuf = (p.fireBuf || 0) - dt;
+  if (inp.fire && p.ctrl === 'human' && canShoot && p.ammo <= 0) sfx('click');
+  if (p.fireBuf > 0 && canShoot && p.fireCd <= 0 && p.ammo > 0 && p.burstQ === 0) {
+    p.fireBuf = 0; p.aimT = 0;
     p.ammo--; p.fireCd = s.rate; p.idleFire = 0; p.reloadT = 0;
     fireVolley(p); p.burstQ = s.burst - 1; p.burstT = 0.07;
     if (p.ammo <= 0) p.reloadT = s.reload;
@@ -766,7 +773,7 @@ function applyState(m) {
   const n = p.net;
   const wasB = n.b;
   n.x = m.x; n.y = m.y; n.vx = m.vx; n.vy = m.vy; n.t = performance.now(); n.g = m.g; n.rl = m.rl; n.b = m.b;
-  p.aim = m.a; if (p.alive) p.hp = m.h; p.ammo = m.am; p.blockCd = m.bc;
+  p.aiming = !!m.ai; p.aim = m.a; if (p.alive) p.hp = m.h; p.ammo = m.am; p.blockCd = m.bc;
   if (m.b && !wasB) { p.blockT = p.st.blockDur; p.blockFlash = 0.6; ring(p.x, p.y, p.st.size, p.st.size + 30, '#ffffff', 0.25, 4); sfx('block'); }
   if (!m.b) p.blockT = 0;
 }
@@ -792,7 +799,7 @@ function netTick(now) {
   G.lastSend = now;
   const r1 = v => Math.round(v * 10) / 10;
   for (const p of locals)
-    send({ t: 'st', i: p.i, x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), a: Math.round(p.aim * 1000) / 1000, h: r1(p.hp), b: p.blockT > 0 ? 1 : 0, am: p.ammo, rl: p.reloadT > 0 ? r1(1 - p.reloadT / p.st.reload) : -1, g: p.grounded ? 1 : 0, bc: r1(Math.max(0, p.blockCd)) });
+    send({ t: 'st', i: p.i, x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), a: Math.round(p.aim * 1000) / 1000, h: r1(p.hp), b: p.blockT > 0 ? 1 : 0, am: p.ammo, rl: p.reloadT > 0 ? r1(1 - p.reloadT / p.st.reload) : -1, g: p.grounded ? 1 : 0, bc: r1(Math.max(0, p.blockCd)), ai: p.aiming ? 1 : 0 });
   if (!G.pingAt || now - G.pingAt > 2000) { G.pingAt = now; send({ t: 'ping', ts: now }); }
 }
 // messages the host passes on from one guest to the others
@@ -979,6 +986,7 @@ function render(dt) {
   for (let x = 40; x < m.WW; x += 80) for (let y = 40; y < m.WH; y += 80) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
   drawBlocks();
   drawBullets();
+  for (const p of G.players) if (p.alive && p.aiming && G.phase !== 'pick') drawAimGuide(p);
   for (const p of G.players) if (p.alive) drawPlayer(p, dt);
   drawParts(dt);
   drawTexts(dt);
@@ -1050,6 +1058,97 @@ function drawBlocks() {
     ctx.fillStyle = 'rgba(255,255,255,0.5)'; rrect(-w / 2 + 4, -h / 2 + 3, w - 8, 4, 2); ctx.fill();
     ctx.restore();
   });
+}
+// Click and hold shows where the volley will go; letting go fires it.
+// The path follows the bullet's own physics: gravity, bounces off walls, stops on a wall or a player.
+function predictPath(p, a, maxLen) {
+  const s = p.st, r = s.size, pts = [];
+  let x = p.x + Math.cos(a) * (r + 10), y = p.y + Math.sin(a) * (r + 10), vx = Math.cos(a) * s.bspeed, vy = Math.sin(a) * s.bspeed;
+  let bn = s.bounces, len = 0, t = 0, hit = null, end = 'fade';
+  const dt = 1 / 120, life = s.life;
+  pts.push(x, y);
+  while (len < maxLen && t < life) {
+    if (!s.homing) vy += s.bgrav * dt;
+    const px = x, py = y; x += vx * dt; y += vy * dt; t += dt; len += Math.hypot(x - px, y - py);
+    if (!s.ghost) {
+      const rc = G.map.rects.find(q => circleRect(x, y, s.bsize, q));
+      if (rc) {
+        if (bn > 0) {
+          const inX = px + s.bsize > rc[0] && px - s.bsize < rc[0] + rc[2];
+          if (inX) vy = -vy; else vx = -vx; x = px; y = py; bn--; pts.push(x, y, NaN, NaN);
+          continue;
+        }
+        pts.push(px, py); end = 'wall'; break;
+      }
+    }
+    const o = G.players.find(q => q !== p && q.alive && !q.gone && (x - q.x) ** 2 + (y - q.y) ** 2 < (q.st.size + s.bsize) ** 2);
+    if (o) { pts.push(x, y); end = 'hit'; hit = o; break; }
+    if (x < -200 || x > worldW() + 200 || y > worldH() + 200) break;
+    if (pts.length < 2 || Math.hypot(x - pts[pts.length - 2], y - pts[pts.length - 1]) > 14) pts.push(x, y);
+  }
+  if (pts[pts.length - 1] !== y) pts.push(x, y);
+  return { pts, end, hit };
+}
+function drawAimGuide(p) {
+  const mine = p.ctrl === 'human', s = p.st, n = s.shots;
+  const grow = easeOutCubic(Math.min(1, (p.aimT || 0.2) / 0.18));
+  const maxLen = (mine ? 900 : 260) * grow;
+  const spreadTot = n > 1 ? Math.min(1.3, 0.1 * (n - 1) + s.spread) : 0;
+  const ready = p.ammo > 0 && p.reloadT <= 0 && G.phase === 'fight';
+  const col = ready ? p.color : '#9a93a8';
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // spread fan for multi-shot cards
+  if (n > 1 && mine) {
+    ctx.globalAlpha = 0.12 * grow; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, 220 * grow, p.aim - spreadTot / 2, p.aim + spreadTot / 2); ctx.closePath(); ctx.fill();
+  }
+  const { pts, end, hit } = predictPath(p, p.aim, maxLen);
+  // dashed path that flows toward the target
+  const dash = 16, gap = 12;
+  ctx.setLineDash([dash, gap]); ctx.lineDashOffset = -G.time * 90;
+  for (const pass of [0, 1]) {
+    ctx.strokeStyle = pass ? col : 'rgba(10,6,20,0.55)';
+    ctx.lineWidth = (pass ? 4 : 8) * (mine ? 1 : 0.7);
+    ctx.globalAlpha = (mine ? 0.95 : 0.45) * grow;
+    ctx.beginPath(); let pen = false;
+    for (let k = 0; k < pts.length; k += 2) {
+      if (isNaN(pts[k])) { pen = false; continue; }
+      if (!pen) { ctx.moveTo(pts[k], pts[k + 1]); pen = true; } else ctx.lineTo(pts[k], pts[k + 1]);
+    }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // bounce markers
+  for (let k = 2; k < pts.length; k += 2) if (isNaN(pts[k])) {
+    const bx = pts[k - 2], by = pts[k - 1];
+    ctx.globalAlpha = 0.9 * grow; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(bx, by, 7 + Math.sin(G.time * 10) * 2, 0, TAU); ctx.stroke();
+  }
+  // arrowhead at the end, pointing along the last segment
+  let L = pts.length - 2; while (L > 0 && isNaN(pts[L])) L -= 2;
+  let P = L - 2; while (P >= 0 && (isNaN(pts[P]) || Math.hypot(pts[L] - pts[P], pts[L + 1] - pts[P + 1]) < 4)) P -= 2;
+  if (L > 0 && P >= 0) {
+    const ex = pts[L], ey = pts[L + 1], ang = Math.atan2(ey - pts[P + 1], ex - pts[P]);
+    const pulse = 1 + Math.sin(G.time * 14) * 0.12, sz = (mine ? 20 : 13) * pulse * grow;
+    ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang); ctx.globalAlpha = (mine ? 1 : 0.55) * grow;
+    ctx.fillStyle = 'rgba(10,6,20,0.6)'; ctx.beginPath(); ctx.moveTo(sz * 0.6 + 3, 0); ctx.lineTo(-sz * 0.8 - 3, -sz * 0.75 - 3); ctx.lineTo(-sz * 0.8 - 3, sz * 0.75 + 3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = end === 'hit' ? '#ffffff' : col; ctx.beginPath(); ctx.moveTo(sz * 0.6, 0); ctx.lineTo(-sz * 0.8, -sz * 0.75); ctx.lineTo(-sz * 0.8, sz * 0.75); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // lock-on ring when the shot lines up with someone
+  if (hit && mine) {
+    const rr = hit.st.size + 12 + Math.sin(G.time * 12) * 3;
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = ready ? '#ffffff' : '#9a93a8'; ctx.lineWidth = 3;
+    ctx.save(); ctx.translate(hit.x, hit.y); ctx.rotate(G.time * 2.5);
+    for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(0, 0, rr, k * TAU / 4 + 0.25, (k + 1) * TAU / 4 - 0.25); ctx.stroke(); }
+    ctx.restore();
+  }
+  // tell the player why nothing will come out
+  if (mine && !ready && G.phase === 'fight') {
+    ctx.globalAlpha = 0.9; ctx.textAlign = 'center'; ctx.font = `18px ${FONT}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,10,30,0.85)'; ctx.fillStyle = '#ffffff';
+    const msg = p.reloadT > 0 ? 'RELOADING…' : 'EMPTY'; ctx.strokeText(msg, p.x, p.y - p.st.size - 46); ctx.fillText(msg, p.x, p.y - p.st.size - 46);
+  }
+  ctx.restore();
 }
 function drawBullets() {
   ctx.lineCap = 'round';
