@@ -49,7 +49,8 @@ in view.
 | A / D | move |
 | W / Space | jump (also wall-jump) |
 | Mouse | aim |
-| Left click | shoot |
+| Hold left click | show where your shot will go (bounces and drop included) |
+| Release left click | shoot |
 | Right click / Shift | block (stops every bullet for a split second, then cools down) |
 | R | reload |
 | M | mute |
