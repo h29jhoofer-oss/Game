@@ -25,10 +25,93 @@ const MAPS = [
   { name: 'The Bowl', bg: ['#1a1838', '#3f3a7a'], block: '#ece8ff', rects: [[300, 640, 680, 40], [200, 560, 120, 120], [960, 560, 120, 120], [100, 470, 120, 210], [1060, 470, 120, 210], [560, 420, 160, 24], [330, 300, 120, 22], [830, 300, 120, 22]], spawn: [[400, 600], [880, 600]] },
 ];
 
+// Arenas grow with the player count. The layouts above are drawn for 1280x720 (two players);
+// for three or four players they are stretched wider (and a little taller), stepping stones are
+// added wherever a ledge would be out of jumping reach, and extra spawn points are spread out.
+const ARENA_SIZES = { 2: [1280, 720], 3: [1600, 900], 4: [1920, 1080] };
+const arenaCache = {};
+function buildArena(mi, n) {
+  n = clamp(n, 2, 4);
+  const key = mi + ':' + n; if (arenaCache[key]) return arenaCache[key];
+  const base = MAPS[mi], [WW, WH] = ARENA_SIZES[n], s = WW / 1280, sy = 1 + (s - 1) * 0.4;
+  const tx = x => (x - 640) * s + WW / 2, ty = y => WH - (720 - y) * sy;
+  const rects = base.rects.map(([x, y, w, h]) => {
+    const wide = w >= h, nw = wide ? w * s : w, nh = wide ? h : h * sy, cx = tx(x + w / 2);
+    return [Math.round(cx - nw / 2), Math.round(ty(y)), Math.round(nw), Math.round(nh)];
+  });
+  const a = { name: base.name, bg: base.bg, block: base.block, rects, WW, WH, spawn: [] };
+  const spawn0 = base.spawn.map(([x, y]) => [Math.round(tx(x)), Math.round(ty(y))]);
+  if (n > 2) { fixReach(a, spawn0); a._spots = null; }
+  a.spawn = n > 2 ? pickSpawns(a, spawn0, n) : spawn0;
+  return (arenaCache[key] = a);
+}
+const STD_JUMP_H = (1000 * 1000) / (2 * 2300) * 0.9;
+// rects reachable on foot from the spawn points, using the bot's jump rules
+function reachedRects(a, starts) {
+  const r = 20, spots = arenaSpots(a, r), seen = new Array(spots.length).fill(false), queue = [];
+  for (const [x, y] of starts) spots.forEach((sp, i) => { if (!seen[i] && canHopIn(a.rects, { x, y: y + 18 }, sp, STD_JUMP_H, r)) { seen[i] = true; queue.push(i); } });
+  while (queue.length) {
+    const u = queue.shift();
+    spots.forEach((sp, v) => { if (!seen[v] && canHopIn(a.rects, spots[u], sp, STD_JUMP_H, r)) { seen[v] = true; queue.push(v); } });
+  }
+  const out = new Set(); spots.forEach((sp, i) => { if (seen[i]) out.add(sp.rc); });
+  return out;
+}
+function fixReach(a, starts) {
+  for (let it = 0; it < 8; it++) {
+    a._spots = null;
+    const got = reachedRects(a, starts), spots = arenaSpots(a, 20);
+    const missing = a.rects.filter(rc => !got.has(rc) && spots.some(sp => sp.rc === rc));
+    if (!missing.length) return;
+    for (const rc of missing) {
+      const c = rc[0] + rc[2] / 2, inward = c < a.WW / 2 - 10 ? 1 : c > a.WW / 2 + 10 ? -1 : 0;
+      const sides = inward ? [inward, -inward] : [-1, 1];
+      let placed = 0;
+      for (const side of sides) for (const drop of [150, 125, 100]) {
+        const w = 130, nx = side > 0 ? rc[0] + rc[2] + 30 : rc[0] - 30 - w, ny = rc[1] + drop;
+        const nr = [Math.round(nx), Math.round(ny), w, 22];
+        if (nx < 30 || nx + w > a.WW - 30 || ny + 22 > a.WH - 20) continue;
+        if (a.rects.some(q => nr[0] - 46 < q[0] + q[2] && nr[0] + nr[2] + 46 > q[0] && nr[1] - 46 < q[1] + q[3] && nr[1] + nr[3] + 46 > q[1])) continue;
+        a.rects.push(nr); placed++;
+        break;
+      }
+      void placed;
+    }
+  }
+}
+function pickSpawns(a, base, n) {
+  const got = reachedRects(a, base);
+  const spots = arenaSpots(a, 20).filter(sp => got.has(sp.rc) && sp.y > a.WH * 0.3);
+  const out = base.slice(0, 2);
+  while (out.length < n && spots.length) {
+    let best = null, bd = -1;
+    for (const sp of spots) {
+      const d = Math.min(...out.map(([x, y]) => Math.hypot(x - sp.x, (y - sp.y) * 1.5)));
+      if (d > bd + 0.5 || (Math.abs(d - bd) <= 0.5 && best && sp.y > best.y)) { bd = d; best = sp; }
+    }
+    out.push([best.x, best.y - 20]);
+  }
+  return out;
+}
+function arenaSpots(a, r) {
+  a._spots = a._spots || {};
+  const key = Math.round(r);
+  if (a._spots[key]) return a._spots[key];
+  const out = [];
+  for (const rc of a.rects) {
+    for (let sx = rc[0] + r + 4; sx <= rc[0] + rc[2] - r - 4; sx += 36) {
+      const sy = rc[1] - r - 2;
+      if (sy > 20 && freeIn(a.rects, sx, sy, r)) out.push({ x: sx, y: sy, rc });
+    }
+    if (rc[2] < 2 * r + 8) { const sx = rc[0] + rc[2] / 2, sy = rc[1] - r - 2; if (sy > 20 && freeIn(a.rects, sx, sy, r)) out.push({ x: sx, y: sy, rc }); }
+  }
+  return (a._spots[key] = out);
+}
+
 // ---------------------------------------------------------------- state
 const G = {
   mode: 'none', role: null, me: 0, players: [], bullets: [], parts: [], texts: [],
-  map: MAPS[0], mapIdx: 0, phase: 'idle', phaseT: 0, scores: [0, 0], round: 0,
+  map: null, mapIdx: -1, phase: 'idle', phaseT: 0, scores: [0, 0], round: 0, myId: 0, cam: { x: W / 2, y: H / 2, z: 1 }, pings: {},
   timeScale: 1, slowT: 0, hitstop: 0, shake: 0, flash: 0, flashColor: '#fff', hurtVig: 0,
   zoom: 1, zoomX: W / 2, zoomY: H / 2, zoomT: 0, tasks: [], bulletSeq: 0, mapT: 0, wipeT: 1, wipeColor: '#000',
   banner: null, ko: 0, koText: 'K.O.!', pipAnim: [[], []], acc: 0, time: 0, ping: 0, roundEnding: false,
@@ -51,7 +134,15 @@ function makePlayer(i, prof, ctrl) {
   };
 }
 const isHost = () => G.mode !== 'online' || G.role === 'host';
-const enemyOf = p => G.players.find(q => q !== p && q.alive);
+// nearest living opponent
+function enemyOf(p, x = p.x, y = p.y) {
+  let best = null, bd = 1e18;
+  for (const q of G.players) if (q !== p && q.alive && !q.gone) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd) { bd = d; best = q; } }
+  return best;
+}
+const activePlayers = () => G.players.filter(p => !p.gone);
+const worldW = () => G.map.WW, worldH = () => G.map.WH;
+function screenToWorld(sx, sy) { const c = G.cam; return { x: c.x + (sx - W / 2) / c.z, y: c.y + (sy - H / 2) / c.z }; }
 const sfxOn = () => G.mode !== 'attract';
 function sfx(name, ...a) { if (sfxOn()) SFX[name](...a); }
 function send(m) { if (G.mode === 'online') Net.send(m); }
@@ -115,7 +206,8 @@ function pollPad() {
 function humanInput(p) {
   let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   if (!mx && padState.mx) mx = clamp(padState.mx * 1.3, -1, 1);
-  let aim = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+  const mw = screenToWorld(mouse.x, mouse.y);
+  let aim = Math.atan2(mw.y - p.y, mw.x - p.x);
   if (padState.use && Math.hypot(padState.ax, padState.ay) > 0.35) aim = Math.atan2(padState.ay, padState.ax);
   const inp = {
     mx, aim, jumpPress: pressQ.jump > 0, jumpHeld: !!(keys.KeyW || keys.Space || keys.ArrowUp || padState.jump),
@@ -143,7 +235,8 @@ function segRect(x1, y1, x2, y2, rc, pad = 0) {
 }
 function losClear(x1, y1, x2, y2) { return !G.map.rects.some(rc => segRect(x1, y1, x2, y2, rc, 2)); }
 function groundBelow(x, y, maxd) { return G.map.rects.some(rc => x >= rc[0] - 4 && x <= rc[0] + rc[2] + 4 && rc[1] >= y - 4 && rc[1] - y < maxd); }
-function freeSpot(x, y, r) { return !G.map.rects.some(rc => boxHit(x, y, r, rc)); }
+function freeIn(rects, x, y, r) { return !rects.some(rc => boxHit(x, y, r, rc)); }
+function freeSpot(x, y, r) { return freeIn(G.map.rects, x, y, r); }
 
 // ---------------------------------------------------------------- particles & effects
 function part(o) { if (G.parts.length < 1800) G.parts.push(Object.assign({ x: 0, y: 0, vx: 0, vy: 0, life: 0.5, max: 0.5, size: 4, color: '#fff', type: 'dot', rot: 0, vr: 0, grav: 0, drag: 0.9 }, o)); }
@@ -175,11 +268,12 @@ function glow(color) {
   return (glowCache[color] = c);
 }
 
-// ---------------------------------------------------------------- round flow (host runs, both apply)
-function profileOf(p) { return { name: p.name, color: p.color, hat: p.hat }; }
-function hostStartMatch() {
-  G.tasks = [];
-  dispatch({ t: 'match', p: G.players.map(profileOf) });
+// ---------------------------------------------------------------- round flow (host runs, all apply)
+// owner: 0 = host's human, 1..3 = guest peer ids, 'b' = a bot run by the host. bl = bot level.
+function profileOf(p) { return { name: p.name, color: p.color, hat: p.hat, owner: p.owner, bl: p.botLevel }; }
+function hostStartMatch(profiles) {
+  G.tasks = []; G.pings = {};
+  dispatch({ t: 'match', p: profiles || activePlayers().map(profileOf) });
   later(0.05, hostStartRound);
 }
 function hostStartRound() {
@@ -188,76 +282,110 @@ function hostStartRound() {
 }
 function checkRoundEnd() {
   if (!isHost() || G.phase !== 'fight' || G.roundEnding) return;
-  const alive = G.players.filter(p => p.alive);
-  if (alive.length > 1) return;
+  if (activePlayers().filter(p => p.alive).length > 1) return;
   G.roundEnding = true;
   later(1.5, () => {
-    const al = G.players.filter(p => p.alive);
+    if (G.phase !== 'fight') return;
+    const al = activePlayers().filter(p => p.alive);
     const w = al.length === 1 ? al[0].i : -1;
     dispatch({ t: 'score', w });
     later(1.7, () => {
+      if (G.phase !== 'roundEnd') return;
       if (w >= 0 && G.scores[w] >= WIN_ROUNDS) {
-        if (G.mode === 'attract') { G.players.forEach(p => { p.cards = []; }); G.scores = [0, 0]; hostStartRound(); return; }
+        if (G.mode === 'attract') { G.players.forEach(p => { p.cards = []; }); G.scores = G.scores.map(() => 0); hostStartRound(); return; }
         dispatch({ t: 'over', w });
       } else if (w < 0) hostStartRound();
-      else dispatch({ t: 'pick', who: 1 - w, cards: dealCards(5) });
+      else {
+        const hands = {};
+        for (const p of activePlayers()) if (p.i !== w) hands[p.i] = dealCards(5);
+        dispatch({ t: 'pick', hands });
+      }
     });
   });
 }
 function hostGrant(who, id) {
-  if (G.phase !== 'pick' || G.granted || who !== G.pickWho || !G.pickCards.includes(id)) return;
-  G.granted = true;
+  if (G.phase !== 'pick' || !G.pending || !G.pending.has(who) || !(G.hands[who] || []).includes(id)) return;
   dispatch({ t: 'grant', who, c: id });
-  later(G.mode === 'attract' ? 0.4 : 2.1, hostStartRound);
+  hostFinishPicks();
 }
-// A pick made on this machine (by the human or the bot).
-function localPick(id) {
-  if (isHost()) hostGrant(G.pickWho, id);
-  else send({ t: 'picked', who: G.pickWho, c: id });
+function hostFinishPicks() {
+  if (G.phase === 'pick' && G.pending.size === 0 && !G.pickDone) { G.pickDone = true; later(G.mode === 'attract' ? 0.4 : 2.1, hostStartRound); }
 }
-function botPick(cards) {
+// a player dropped out mid-match
+function hostAfterLeave() {
+  if (G.phase === 'over' || G.phase === 'idle') return;
+  const act = activePlayers();
+  if (act.length < 2) { G.tasks = []; dispatch({ t: 'over', w: act.length ? act[0].i : -1 }); return; }
+  if (G.phase === 'pick') hostFinishPicks(); else checkRoundEnd();
+}
+// A pick made on this machine (by the human or a bot).
+function localPick(who, id) {
+  if (isHost()) hostGrant(who, id);
+  else send({ t: 'picked', who, c: id });
+}
+function botPick(who, cards) {
   const pref = c => CARD_BY_ID[c].rar * 2 + Math.random() * 2.5;
   const best = cards.slice().sort((a, b) => pref(b) - pref(a))[0];
-  if (G.mode === 'attract') { later(0.3, () => hostGrant(G.pickWho, best)); return; }
+  if (G.mode === 'attract') { later(0.3, () => hostGrant(who, best)); return; }
+  if (G.pending.size > 1) { later(rand(1.6, 3.2), () => hostGrant(who, best)); return; }
+  // the only picker: everyone watches, so show it thinking
+  const hover = i => { if (G.phase === 'pick' && G.pending.has(who)) { UI.remoteHover(i); send({ t: 'hov', i }); } };
   let t = 0.9;
-  for (let k = 0; k < 3; k++) { const idx = randi(cards.length); t += rand(0.35, 0.6); later(t, () => { if (G.phase === 'pick' && !G.granted) UI.remoteHover(idx); }); }
-  later(t + 0.5, () => { UI.remoteHover(cards.indexOf(best)); });
-  later(t + 0.9, () => hostGrant(G.pickWho, best));
+  for (let k = 0; k < 3; k++) { const idx = randi(cards.length); t += rand(0.35, 0.6); later(t, () => hover(idx)); }
+  later(t + 0.5, () => hover(cards.indexOf(best)));
+  later(t + 0.9, () => hostGrant(who, best));
 }
 
 function handleFlow(m) {
   switch (m.t) {
     case 'match': {
-      m.p.forEach((pr, i) => { const p = G.players[i]; if (!p) return; p.name = pr.name; p.color = pr.color; p.hat = pr.hat; p.cards = []; p.st = computeStats([]); });
-      G.scores = [0, 0]; G.round = 0; G.pipAnim = [[], []];
-      G.stats = { dmg: [0, 0], shots: [0, 0], hits: [0, 0], kills: [0, 0] };
+      G.players = m.p.map((pr, i) => {
+        const ctrl = pr.owner === 'b' ? (isHost() ? 'bot' : 'remote') : (pr.owner === G.myId ? 'human' : 'remote');
+        const p = makePlayer(i, pr, ctrl); p.owner = pr.owner; if (pr.bl !== undefined && pr.bl !== null) p.botLevel = pr.bl;
+        return p;
+      });
+      G.me = Math.max(0, G.players.findIndex(p => p.ctrl === 'human'));
+      const N = G.players.length, z = () => new Array(N).fill(0);
+      G.scores = z(); G.round = 0; G.mapIdx = -1; G.pipAnim = G.players.map(() => []);
+      G.stats = { dmg: z(), shots: z(), hits: z(), kills: z() };
+      G.pending = new Set(); G.hands = {};
       UI.hideResults && UI.hideResults();
       break;
     }
     case 'round': beginRound(m.m, m.n); break;
     case 'score': {
       G.phase = 'roundEnd'; G.phaseT = 0;
-      if (m.w >= 0) {
+      if (m.w >= 0 && G.players[m.w]) {
         G.scores[m.w]++;
         G.pipAnim[m.w][G.scores[m.w] - 1] = performance.now();
-        const p = G.players[m.w];
-        G.banner = { text: (m.w === G.me && G.mode !== 'attract' ? 'YOU' : p.name.toUpperCase()) + ' TAKE' + (m.w === G.me && G.mode !== 'attract' ? '' : 'S') + ' THE ROUND', color: p.color, t: 0 };
+        const p = G.players[m.w], you = m.w === G.me && G.players[m.w].ctrl === 'human';
+        G.banner = { text: (you ? 'YOU TAKE' : p.name.toUpperCase() + ' TAKES') + ' THE ROUND', color: p.color, t: 0 };
         sfx('point');
       } else { G.banner = { text: 'DRAW!', color: '#ffffff', t: 0 }; }
       break;
     }
     case 'pick': {
-      G.phase = 'pick'; G.phaseT = 0; G.pickWho = m.who; G.pickCards = m.cards; G.granted = false; G.banner = null;
-      G.bullets = [];
-      const picker = G.players[m.who];
-      if (G.mode !== 'attract') UI.showCards(m.cards, picker, picker.ctrl === 'human');
-      if (picker.ctrl === 'bot' && isHost()) botPick(m.cards);
+      G.phase = 'pick'; G.phaseT = 0; G.banner = null; G.bullets = []; G.pickDone = false;
+      G.hands = {}; for (const k in m.hands) G.hands[+k] = m.hands[k];
+      G.pending = new Set(Object.keys(G.hands).map(Number));
+      if (G.mode !== 'attract') UI.showPick(G.hands);
+      if (isHost()) for (const i of G.pending) if (G.players[i].ctrl === 'bot') botPick(i, G.hands[i]);
       break;
     }
     case 'grant': {
       const p = G.players[m.who]; if (!p) break;
+      if (G.pending) G.pending.delete(m.who);
       p.cards.push(m.c); p.st = computeStats(p.cards);
-      if (G.mode !== 'attract') { UI.animatePick(m.c, p); }
+      if (G.mode !== 'attract') UI.onGrant(m.who, m.c);
+      break;
+    }
+    case 'left': {
+      const p = G.players[m.i]; if (!p || p.gone) break;
+      p.gone = true;
+      if (p.alive) { p.alive = false; burst(p.x, p.y, 20, p.color, 400, { type: 'shard', grav: 900 }); }
+      if (G.pending) G.pending.delete(m.i);
+      if (G.mode !== 'attract') { UI.toast(p.name + ' left the match'); UI.onGrant(-1); }
+      if (isHost()) hostAfterLeave();
       break;
     }
     case 'over': {
@@ -269,18 +397,18 @@ function handleFlow(m) {
 }
 
 function beginRound(mi, n) {
-  G.mapIdx = mi; G.map = MAPS[mi]; G.round = n;
-  G.phase = 'countdown'; G.phaseT = 0; G.bullets = []; G.roundEnding = false; G.mapT = 0; G.wipeT = 0;
+  G.mapIdx = mi; G.map = buildArena(mi, G.players.length); G.round = n;
+  G.phase = 'countdown'; G.phaseT = 0; G.bullets = []; G.roundEnding = false; G.mapT = 0; G.wipeT = 0; G.camSnap = true;
   pressQ.jump = pressQ.block = pressQ.reload = 0;
   G.wipeColor = G.map.bg[1]; G.banner = null; G.ko = 0; G.countdownSaid = -1; G.timeScale = 1; G.slowT = 0; G.zoomT = 0;
   G.players.forEach((p, i) => {
-    p.st = computeStats(p.cards); p.alive = true; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
+    p.st = computeStats(p.cards); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
     p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = 0; p.blockT = 0;
     p.poisonT = 0; p.slowT = 0; p.revives = p.st.revives; p.stunT = 0;
-    const [sx, sy] = G.map.spawn[i];
+    const [sx, sy] = G.map.spawn[i] || G.map.spawn[i % 2];
     p.x = sx; p.y = sy - p.st.size + 20; p.vx = 0; p.vy = 0; p.spawnT = 0;
-    p.aim = i === 0 ? 0 : Math.PI; p.net = { x: p.x, y: p.y, vx: 0, vy: 0, t: performance.now(), b: 0, g: 1, rl: -1 };
-    p.bot.decided.clear();
+    p.aim = sx < G.map.WW / 2 ? 0 : Math.PI; p.net = { x: p.x, y: p.y, vx: 0, vy: 0, t: performance.now(), b: 0, g: 1, rl: -1 };
+    p.bot.decided.clear(); p.bot.goal = null;
   });
   if (G.mode !== 'attract') UI.hideCards();
 }
@@ -296,7 +424,7 @@ function step(dt) {
   const frozen = G.phase === 'pick' || G.phase === 'over' || G.phase === 'idle';
   for (const p of G.players) {
     if (p.ctrl === 'remote') { updateRemote(p, dt); continue; }
-    if (!p.alive || frozen) continue;
+    if (!p.alive || p.gone || frozen) continue;
     const inp = p.ctrl === 'human' ? humanInput(p) : botInput(p, dt);
     updateLocal(p, inp, dt);
   }
@@ -352,7 +480,7 @@ function updateLocal(p, inp, dt) {
   if (p.prevBlockCd > 0 && p.blockCd <= 0) p.readyFlash = Math.max(p.readyFlash, 0.6);
   p.prevBlockCd = p.blockCd;
   // out of bounds
-  if (p.y > H + 140 || p.x < -220 || p.x > W + 220 || p.y < -900) {
+  if (p.y > worldH() + 140 || p.x < -220 || p.x > worldW() + 220 || p.y < -900) {
     if (G.phase === 'fight') { G.ko = 1; G.koText = 'RING OUT!'; killLocal(p, p.lastHurtBy, true); }
     else { const [sx, sy] = G.map.spawn[p.i]; p.x = sx; p.y = sy - r; p.vx = p.vy = 0; }
   }
@@ -434,7 +562,7 @@ function updateBullets(dt) {
     b.age += dt;
     if (b.age > b.lf) { b.dead = true; burst(b.x, b.y, 4, colorOf(b.o), 80, { type: 'smoke', smin: 3, smax: 6 }); continue; }
     if (b.hm) {
-      const e = G.players.find(q => q.i !== b.o && q.alive);
+      const e = enemyOf(G.players[b.o] || {}, b.x, b.y);
       if (e && b.age > 0.08) {
         const sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx), want = Math.atan2(e.y - b.y, e.x - b.x);
         let d = want - cur; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
@@ -462,7 +590,7 @@ function updateBullets(dt) {
         if (b.dead) break;
       }
       for (const p of G.players) {
-        if (!p.alive || (p.i === b.o && b.age < 0.3)) continue;
+        if (!p.alive || p.gone || (p.i === b.o && b.age < 0.3)) continue;
         const rr = p.st.size + b.r;
         if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 > rr * rr) continue;
         if (p.ctrl !== 'remote') { localBulletHit(p, b); break; }
@@ -470,7 +598,7 @@ function updateBullets(dt) {
       }
     }
     if (b.hidden <= 0) b.hiddenFor = -1;
-    if (b.x < -400 || b.x > W + 400 || b.y > H + 400) b.dead = true;
+    if (b.x < -400 || b.x > worldW() + 400 || b.y > worldH() + 400) b.dead = true;
     b.trail.push(b.x, b.y); if (b.trail.length > 16) b.trail.splice(0, 2);
   }
   G.bullets = G.bullets.filter(b => !b.dead);
@@ -496,7 +624,7 @@ function localBulletHit(p, b) {
     const ev = { t: 'blk', id: b.id, v: p.i, x: b.x, y: b.y };
     send(ev); applyBlock(ev);
     if (p.st.reflect) {
-      const e = G.players.find(q => q.i !== p.i);
+      const sh = G.players[b.o], e = sh && sh !== p && sh.alive ? sh : enemyOf(p);
       const sp = Math.hypot(b.vx, b.vy) * 1.1;
       const a = e ? Math.atan2(e.y - b.y, e.x - b.x) : Math.atan2(-b.vy, -b.vx);
       const nb = Object.assign({}, b, { id: p.i * 1e7 + (++G.bulletSeq), o: p.i, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, trail: undefined, age: undefined, hm: Math.max(b.hm, 0.4) });
@@ -577,7 +705,7 @@ function doBlock(p) {
   if (s.refill) { p.ammo = s.ammo; p.reloadT = 0; p.readyFlash = 1; }
   if (s.blink) {
     const ox = p.x, oy = p.y; let d = 240;
-    while (d > 0) { const nx = p.x + Math.cos(p.aim) * d, ny = p.y + Math.sin(p.aim) * d; if (freeSpot(nx, ny, s.size) && nx > -100 && nx < W + 100) { p.x = nx; p.y = ny; break; } d -= 12; }
+    while (d > 0) { const nx = p.x + Math.cos(p.aim) * d, ny = p.y + Math.sin(p.aim) * d; if (freeSpot(nx, ny, s.size) && nx > -100 && nx < worldW() + 100) { p.x = nx; p.y = ny; break; } d -= 12; }
     p.vy = Math.min(p.vy, 0) * 0.3;
     blinkFx(ox, oy, p.x, p.y, p.color); sfx('blink');
   }
@@ -611,7 +739,7 @@ function killLocal(p, by, ringOut) {
 function applyDie(ev) {
   const p = G.players[ev.v]; if (!p || !p.alive) return;
   p.alive = false; p.hp = 0;
-  const x = clamp(ev.x, 20, W - 20), y = clamp(ev.y, 20, H - 20);
+  const x = clamp(ev.x, 20, worldW() - 20), y = clamp(ev.y, 20, worldH() - 20);
   burst(x, y, 40, [p.color, lighten(p.color, 0.3), lighten(p.color, -0.3)], 900, { type: 'shard', smin: 5, smax: 12, grav: 1400, lmin: 0.8, lmax: 1.6, drag: 0.97 });
   burst(x, y, 30, '#ffffff', 1200, { type: 'spark', lmin: 0.2, lmax: 0.5 });
   burst(x, y, 14, [p.color, '#ffffff'], 250, { type: 'smoke', smin: 10, smax: 22, lmin: 0.6, lmax: 1.2 });
@@ -659,15 +787,20 @@ function updateRemote(p, dt) {
 }
 function netTick(now) {
   if (G.mode !== 'online' || !Net.connected) return;
-  if (now - G.lastSend < 15) return;
+  const locals = G.players.filter(p => (p.ctrl === 'human' || p.ctrl === 'bot') && !p.gone);
+  if (now - G.lastSend < (locals.length > 1 ? 28 : 15)) return;
   G.lastSend = now;
-  const p = G.players[G.me]; if (!p) return;
   const r1 = v => Math.round(v * 10) / 10;
-  send({ t: 'st', i: p.i, x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), a: Math.round(p.aim * 1000) / 1000, h: r1(p.hp), b: p.blockT > 0 ? 1 : 0, am: p.ammo, rl: p.reloadT > 0 ? r1(1 - p.reloadT / p.st.reload) : -1, g: p.grounded ? 1 : 0, bc: r1(Math.max(0, p.blockCd)) });
+  for (const p of locals)
+    send({ t: 'st', i: p.i, x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), a: Math.round(p.aim * 1000) / 1000, h: r1(p.hp), b: p.blockT > 0 ? 1 : 0, am: p.ammo, rl: p.reloadT > 0 ? r1(1 - p.reloadT / p.st.reload) : -1, g: p.grounded ? 1 : 0, bc: r1(Math.max(0, p.blockCd)) });
   if (!G.pingAt || now - G.pingAt > 2000) { G.pingAt = now; send({ t: 'ping', ts: now }); }
 }
-function onNetMessage(m) {
+// messages the host passes on from one guest to the others
+const RELAY = new Set(['st', 'shot', 'hit', 'blk', 'aoe', 'die', 'rev', 'hov']);
+const FLOW = ['match', 'round', 'score', 'pick', 'grant', 'over', 'left'];
+function onNetMessage(m, from = 0) {
   if (!m || !m.t) return;
+  if (isHost() && from > 0 && RELAY.has(m.t)) Net.sendExcept(from, m);
   switch (m.t) {
     case 'st': applyState(m); break;
     case 'shot': if (m.b && m.b.length && G.players[m.b[0].o]) spawnBullets(m.b); break;
@@ -676,13 +809,17 @@ function onNetMessage(m) {
     case 'aoe': applyAoe(m); break;
     case 'die': applyDie(m); break;
     case 'rev': applyRevive(m); break;
-    case 'ping': send({ t: 'pong', ts: m.ts }); break;
-    case 'pong': G.ping = Math.round(performance.now() - m.ts); break;
+    case 'ping': if (isHost()) Net.sendTo(from, { t: 'pong', ts: m.ts }); else send({ t: 'pong', ts: m.ts }); break;
+    case 'pong': {
+      const rtt = Math.round(performance.now() - m.ts);
+      if (isHost()) { G.pings[from] = rtt; G.ping = Math.max(0, ...Object.values(G.pings)); } else G.ping = rtt;
+      break;
+    }
     case 'hov': UI.remoteHover(m.i); break;
-    case 'picked': if (isHost()) hostGrant(m.who, m.c); break;
+    case 'picked': if (isHost()) { const p = G.players[m.who]; if (p && p.owner === from) hostGrant(m.who, m.c); } break;
     default:
-      if (['match', 'round', 'score', 'pick', 'grant', 'over'].includes(m.t)) { if (!isHost()) handleFlow(m); }
-      else UI.onNet && UI.onNet(m);
+      if (FLOW.includes(m.t)) { if (Net.role === 'guest') { if (m.t === 'match') UI.enterMatch(); if (G.mode === 'online') handleFlow(m); } }
+      else UI.onNet && UI.onNet(m, from);
   }
 }
 
@@ -749,28 +886,16 @@ function botInput(p, dt) {
 }
 
 // Bot route-finding: standing spots on top of every block, linked when one jump can get between them.
-const spotCache = {};
-function spotsFor(r) {
-  const key = G.mapIdx + ':' + Math.round(r);
-  if (spotCache[key]) return spotCache[key];
-  const out = [];
-  for (const rc of G.map.rects) {
-    for (let sx = rc[0] + r + 4; sx <= rc[0] + rc[2] - r - 4; sx += 36) {
-      const sy = rc[1] - r - 2;
-      if (sy > 20 && freeSpot(sx, sy, r)) out.push({ x: sx, y: sy, rc });
-    }
-    if (rc[2] < 2 * r + 8) { const sx = rc[0] + rc[2] / 2, sy = rc[1] - r - 2; if (sy > 20 && freeSpot(sx, sy, r)) out.push({ x: sx, y: sy, rc }); }
-  }
-  return (spotCache[key] = out);
-}
-function segClear(x1, y1, x2, y2, pad) { return !G.map.rects.some(rc => segRect(x1, y1, x2, y2, rc, pad)); }
-function canHop(a, b, jumpH, r) {
+const spotsFor = r => arenaSpots(G.map, r);
+function segClearIn(rects, x1, y1, x2, y2, pad) { return !rects.some(rc => segRect(x1, y1, x2, y2, rc, pad)); }
+function canHopIn(rects, a, b, jumpH, r) {
   if (a.y - b.y > jumpH || Math.abs(a.x - b.x) > 300 + Math.max(0, b.y - a.y) * 0.8) return false;
-  const pad = r * 0.6;
-  if (Math.abs(a.y - b.y) < 4) return segClear(a.x, a.y - 4, b.x, b.y - 4, pad) || (segClear(a.x, a.y, a.x, a.y - 60, pad) && segClear(a.x, a.y - 60, b.x, b.y - 60, pad) && segClear(b.x, b.y - 60, b.x, b.y, pad));
+  const pad = r * 0.6, sc = (x1, y1, x2, y2) => segClearIn(rects, x1, y1, x2, y2, pad);
+  if (Math.abs(a.y - b.y) < 4) return sc(a.x, a.y - 4, b.x, b.y - 4) || (sc(a.x, a.y, a.x, a.y - 60) && sc(a.x, a.y - 60, b.x, b.y - 60) && sc(b.x, b.y - 60, b.x, b.y));
   const top = Math.min(a.y, b.y) - 30, mx = b.y < a.y ? a.x + (b.x - a.x) * 0.35 : a.x + (b.x - a.x) * 0.65;
-  return segClear(a.x, a.y - 2, mx, top, pad) && segClear(mx, top, b.x, b.y - 2, pad);
+  return sc(a.x, a.y - 2, mx, top) && sc(mx, top, b.x, b.y - 2);
 }
+const canHop = (a, b, jumpH, r) => canHopIn(G.map.rects, a, b, jumpH, r);
 // The next spot to head for on the cheapest route to a spot with a clear shot.
 function findVantage(p, e) {
   const r = p.st.size, spots = spotsFor(r), n = spots.length;
@@ -830,8 +955,7 @@ function render(dt) {
   G.shake *= Math.pow(0.0015, dt); if (G.shake < 0.2) G.shake = 0;
   const sx = (Math.random() - 0.5) * G.shake * 2, sy = (Math.random() - 0.5) * G.shake * 2;
   if (G.zoomT > 0) G.zoomT -= dt;
-  const zt = G.zoomT > 0 ? Math.sin(Math.min(1, G.zoomT / 1.1) * Math.PI) : 0;
-  G.zoom = 1 + 0.12 * zt;
+  updateCamera(dt);
   const m = G.map;
   // background
   const gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, m.bg[0]); gr.addColorStop(1, m.bg[1]);
@@ -848,11 +972,11 @@ function render(dt) {
   }
   ctx.globalAlpha = 1;
   ctx.save();
-  const zx = lerp(W / 2, G.zoomX, 0.6), zy = lerp(H / 2, G.zoomY, 0.6);
-  ctx.translate(sx + zx, sy + zy); ctx.scale(G.zoom, G.zoom); ctx.translate(-zx, -zy);
+  const cam = G.cam;
+  ctx.translate(sx + W / 2, sy + H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
   // dots grid
   ctx.fillStyle = 'rgba(255,255,255,0.05)';
-  for (let x = 40; x < W; x += 80) for (let y = 40; y < H; y += 80) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  for (let x = 40; x < m.WW; x += 80) for (let y = 40; y < m.WH; y += 80) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
   drawBlocks();
   drawBullets();
   for (const p of G.players) if (p.alive) drawPlayer(p, dt);
@@ -887,6 +1011,29 @@ function render(dt) {
   vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,0.45)');
   ctx.fillStyle = vg2; ctx.fillRect(0, 0, W, H);
   if (G.flash > 0) { ctx.globalAlpha = G.flash; ctx.fillStyle = G.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; G.flash = Math.max(0, G.flash - dt * 2.5); }
+}
+
+// Camera: the whole arena while the round counts down, then it frames the living players, so big
+// four-player arenas zoom in when the fight closes up. Two-player arenas fit the screen exactly.
+function camTarget() {
+  const m = G.map, zmin = Math.min(W / m.WW, H / m.WH);
+  if (m.WW <= W) return { x: W / 2, y: H / 2, z: 1 };
+  const ps = G.players.filter(p => p.alive && !p.gone);
+  if (G.phase === 'countdown' || G.phase === 'pick' || G.phase === 'idle' || !ps.length) return { x: m.WW / 2, y: m.WH / 2, z: zmin };
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const p of ps) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const bw = x1 - x0 + 640, bh = y1 - y0 + 440;
+  const z = clamp(Math.min(W / bw, H / bh), zmin, 1);
+  const hw = W / (2 * z), hh = H / (2 * z);
+  return { x: clamp((x0 + x1) / 2, hw, m.WW - hw), y: clamp((y0 + y1) / 2, hh, m.WH - hh), z };
+}
+function updateCamera(dt) {
+  const t = camTarget(), c = G.cam;
+  const zt = G.zoomT > 0 ? Math.sin(Math.min(1, G.zoomT / 1.1) * Math.PI) : 0;
+  if (zt > 0) { t.z *= 1 + 0.12 * zt; t.x = lerp(t.x, G.zoomX, 0.35 * zt); t.y = lerp(t.y, G.zoomY, 0.35 * zt); }
+  if (G.camSnap) { c.x = t.x; c.y = t.y; c.z = t.z; G.camSnap = false; return; }
+  const k = 1 - Math.pow(0.04, dt);
+  c.x = lerp(c.x, t.x, k); c.y = lerp(c.y, t.y, k); c.z = lerp(c.z, t.z, k);
 }
 
 function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
@@ -1039,6 +1186,7 @@ function drawPlayer(p, dt) {
   ctx.fillStyle = '#ffffff'; rrect(bx, by, bw * clamp(p.ghostHp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   ctx.fillStyle = p.hp < s.maxhp * 0.3 ? '#ff4060' : p.color; rrect(bx, by, bw * clamp(p.hp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   if (p.revives > 0) { ctx.font = `14px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('🔥', bx + bw + 4, by + 8); }
+  if (G.players.length > 2 && G.mode !== 'attract') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; outlined(p.name, p.x, by - 26, 14, p.color, 'rgba(20,10,30,0.9)', 4); }
   // ammo pips / reload ring
   const ay = by - 9;
   if (p.reloadT > 0) {
@@ -1105,34 +1253,38 @@ function drawHUD(dt) {
   ctx.textBaseline = 'middle';
   const now = performance.now();
   if (G.mode !== 'attract') {
-    // score pips
+    // scores: one block per player across the top, their cards along the bottom
+    const N = G.players.length, seg = W / N;
     G.players.forEach((p, i) => {
-      const dir = i === 0 ? 1 : -1, x0 = i === 0 ? 40 : W - 40;
-      ctx.textAlign = i === 0 ? 'left' : 'right';
-      outlined(p.name + (G.mode === 'online' && i === G.me ? ' (you)' : ''), x0, 30, 22, p.color);
+      const x0 = seg * (i + 0.5);
+      ctx.globalAlpha = p.gone ? 0.3 : 1;
+      ctx.textAlign = 'center';
+      outlined(p.name + (G.mode !== 'bot' && i === G.me && p.ctrl === 'human' ? ' (you)' : ''), x0, 36, N > 2 ? 19 : 22, p.color);
       for (let k = 0; k < WIN_ROUNDS; k++) {
-        const cx = x0 + dir * (12 + k * 30), cy = 62, filled = k < G.scores[i];
-        const at = G.pipAnim[i][k], age = at ? (now - at) / 1000 : 9;
+        const cx = x0 + (k - (WIN_ROUNDS - 1) / 2) * 28, cy = 66, filled = k < G.scores[i];
+        const at = G.pipAnim[i] && G.pipAnim[i][k], age = at ? (now - at) / 1000 : 9;
         const sc = filled ? (age < 0.5 ? 1 + 0.8 * Math.sin(age / 0.5 * Math.PI) * (1 - age / 0.5) + easeOutBack(Math.min(1, age / 0.3)) - 1 : 1) : 1;
         ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-9, -9, 18, 18);
-        if (filled) { ctx.fillStyle = p.color; ctx.fillRect(-8, -8, 16, 16); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-8, -8, 16, 5); }
-        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.strokeRect(-9, -9, 18, 18);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-8, -8, 16, 16);
+        if (filled) { ctx.fillStyle = p.color; ctx.fillRect(-7, -7, 14, 14); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-7, -7, 14, 4); }
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.strokeRect(-8, -8, 16, 16);
         ctx.restore();
-        if (filled && age < 0.6) { ctx.globalAlpha = 1 - age / 0.6; ctx.strokeStyle = p.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 10 + age * 80, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+        if (filled && age < 0.6) { ctx.globalAlpha = 1 - age / 0.6; ctx.strokeStyle = p.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 10 + age * 80, 0, TAU); ctx.stroke(); ctx.globalAlpha = p.gone ? 0.3 : 1; }
       }
-      // card chips
+      const n = p.cards.length, size = Math.min(30, Math.max(14, (seg - 30) / Math.max(1, n) - 4)), gap = size + 4;
       p.cards.forEach((c, k) => {
         const card = CARD_BY_ID[c]; if (!card) return;
-        const cx = x0 + dir * (14 + k * 34), cy = H - 30;
-        ctx.fillStyle = 'rgba(15,10,25,0.7)'; rrect(cx - 15, cy - 15, 30, 30, 7); ctx.fill();
+        const cx = x0 + (k - (n - 1) / 2) * gap, cy = H - 28;
+        ctx.fillStyle = 'rgba(15,10,25,0.7)'; rrect(cx - size / 2, cy - size / 2, size, size, 6); ctx.fill();
         ctx.strokeStyle = RARITY[card.rar].color; ctx.lineWidth = 2; ctx.stroke();
-        ctx.textAlign = 'center'; ctx.font = `17px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(card.icon, cx, cy + 1);
+        ctx.textAlign = 'center'; ctx.font = `${Math.round(size * 0.56)}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(card.icon, cx, cy + 1);
       });
+      ctx.globalAlpha = 1;
     });
     ctx.textAlign = 'center';
-    outlined(G.round ? 'ROUND ' + G.round : '', W / 2, 30, 20, '#ffffff');
-    if (G.mode === 'online') { ctx.font = `14px ${FONT}`; ctx.fillStyle = G.ping > 150 ? '#ffb02e' : 'rgba(255,255,255,0.6)'; ctx.fillText(G.ping + ' ms', W / 2, 54); }
+    const pingTxt = G.mode === 'online' && G.ping ? '   ' + G.ping + ' ms' : '';
+    ctx.font = `15px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    if (G.round) ctx.fillText('ROUND ' + G.round + pingTxt, W / 2, 12);
   }
   if (G.mode === 'attract') return;
   // countdown
@@ -1179,12 +1331,10 @@ function drawHUD(dt) {
 }
 
 // ---------------------------------------------------------------- main loop
-let lastTs = 0;
-function frame(ts) {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts;
+let lastTs = 0, lastSim = 0;
+function simulate(dt) {
   pollPad();
-  const now = performance.now();
+  const now = performance.now(); lastSim = now;
   const due = G.tasks.filter(t => t.at <= now); G.tasks = G.tasks.filter(t => t.at > now);
   due.forEach(t => t.fn());
   if (G.slowT > 0) { G.slowT -= dt; G.timeScale = 0.3; } else G.timeScale = Math.min(1, G.timeScale + dt * 3);
@@ -1194,29 +1344,45 @@ function frame(ts) {
     while (G.acc >= STEP && n < 10) { step(STEP); G.acc -= STEP; n++; }
     if (n >= 10) G.acc = 0;
   }
-  render(dt * G.timeScale);
   netTick(now);
+}
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts;
+  simulate(dt);
+  render(dt * G.timeScale);
+}
+// Browsers pause requestAnimationFrame in hidden tabs. In an online match that would freeze this
+// player (and, on the host, the whole round flow), so a worker timer keeps the simulation going.
+function startBackgroundTicker() {
+  try {
+    const src = 'setInterval(function(){postMessage(0)},33)';
+    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = () => {
+      const now = performance.now();
+      if (now - lastSim < 120 || G.mode !== 'online') return;
+      simulate(Math.min(0.05, (now - lastSim) / 1000));
+    };
+  } catch (e) { /* no workers: nothing to do */ }
 }
 
 // ---------------------------------------------------------------- game setup
+// players: profiles with owner (0 = this machine's human, 'b' = bot, peer id = a guest). The host
+// sends them out in the 'match' message; a guest calls this with no players and waits for it.
 function startGame(mode, opts = {}) {
   G.mode = mode; G.tasks = []; G.bullets = []; G.parts = []; G.texts = []; G.banner = null; G.ko = 0;
-  G.role = opts.role || null; G.me = opts.me || 0; G.botLevel = opts.botLevel !== undefined ? opts.botLevel : 1;
-  const profs = opts.profiles;
-  if (mode === 'attract') G.players = [makePlayer(0, profs[0], 'bot'), makePlayer(1, profs[1], 'bot')];
-  else if (mode === 'bot') G.players = [makePlayer(0, profs[0], 'human'), makePlayer(1, profs[1], 'bot')];
-  else G.players = [0, 1].map(i => makePlayer(i, profs[i], i === G.me ? 'human' : 'remote'));
-  if (mode === 'attract') G.players.forEach(p => { p.botLevel = 1; });
-  G.stats = { dmg: [0, 0], shots: [0, 0], hits: [0, 0], kills: [0, 0] };
-  G.phase = 'idle';
-  if (isHost()) hostStartMatch();
+  G.role = opts.role || null; G.myId = opts.myId || 0; G.botLevel = opts.botLevel !== undefined ? opts.botLevel : 1;
+  G.players = []; G.phase = 'idle'; G.map = buildArena(0, Math.max(2, (opts.players || []).length)); G.camSnap = true;
+  if (isHost()) hostStartMatch(opts.players);
 }
 
 function boot() {
   canvas = document.getElementById('game'); ctx = canvas.getContext('2d');
   setupInput(); resize(); addEventListener('resize', resize);
   Net.onMessage = onNetMessage;
+  G.map = buildArena(0, 2);
   UI.init();
   requestAnimationFrame(frame);
+  startBackgroundTicker();
 }
 addEventListener('DOMContentLoaded', boot);
