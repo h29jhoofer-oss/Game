@@ -2,7 +2,8 @@
 // Menus, lobby, card picking, results, levels and hats.
 const COLORS = ['#ff8a3d', '#3dd6ff', '#ff4f9a', '#9be15d', '#ffd23f', '#a07bff'];
 const HATS = [['none', 'No hat', 1], ['cap', 'Cap', 2], ['bow', 'Bow', 3], ['horns', 'Horns', 4], ['crown', 'Crown', 5], ['halo', 'Halo', 6], ['tophat', 'Top hat', 7], ['propeller', 'Propeller', 8], ['antenna', 'Antenna', 9], ['party', 'Party hat', 10], ['chef', 'Chef hat', 12]];
-const BOT_NAMES = ['Bolt Jr.', 'Botto', 'MEGABOT'];
+const BOT_NAMES = [['Bolt Jr.', 'Sprocket', 'Fuse'], ['Botto', 'Gizmo', 'Rivet'], ['MEGABOT', 'TITANIUM', 'OMEGA']];
+const BOT_HATS = ['none', 'antenna', 'crown'];
 const xpNeed = l => 100 + (l - 1) * 60;
 const $ = id => document.getElementById(id);
 
@@ -10,8 +11,10 @@ const UI = (() => {
   const NAMES = ['Blob', 'Pip', 'Bonk', 'Squish', 'Mochi', 'Zap', 'Pebble', 'Noodle', 'Gumdrop', 'Biscuit'];
   let prof = load();
   let botLevel = +(localStorage.getItem('scr_diff') || 1);
-  let screen = 'menu', rematchMe = false, rematchThem = false, guestProfile = null, joinCode = null;
-  let hand = [], pickedLocal = false;
+  let botCount = +(localStorage.getItem('scr_bots') || 1);
+  let screen = 'menu';
+  let seats = [];             // lobby: [{ owner, name, color, hat, bl }]
+  let hand = [], handOwner = -1, handLive = false, pickedLocal = false;
 
   function load() {
     let p = null;
@@ -20,6 +23,8 @@ const UI = (() => {
   }
   function save() { localStorage.setItem('scr_profile', JSON.stringify(prof)); }
   const unlocked = h => (HATS.find(x => x[0] === h) || [0, 0, 99])[2] <= prof.lvl;
+  const myProfile = () => ({ name: prof.name, color: prof.color, hat: unlocked(prof.hat) ? prof.hat : 'none', lvl: prof.lvl });
+  const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function toast(msg, ms = 2600) {
     const t = $('toast'); t.textContent = msg; t.classList.add('on');
@@ -47,12 +52,20 @@ const UI = (() => {
       prof.hat = HATS[i][0]; save(); SFX.init(); SFX.click(); previewBounce = 1; refreshProfile();
     };
     $('hatPrev').onclick = () => cycle(-1); $('hatNext').onclick = () => cycle(1);
-    $('diff').addEventListener('click', e => { const d = e.target.dataset.d; if (d === undefined) return; botLevel = +d; localStorage.setItem('scr_diff', d); SFX.click(); refreshProfile(); });
+    $('diff').addEventListener('click', e => {
+      const d = e.target.dataset.d, n = e.target.dataset.n;
+      if (d !== undefined) { botLevel = +d; localStorage.setItem('scr_diff', d); }
+      if (n !== undefined) { botCount = +n; localStorage.setItem('scr_bots', n); }
+      if (d !== undefined || n !== undefined) { SFX.init(); SFX.click(); refreshProfile(); }
+    });
     $('btnOnline').onclick = () => { SFX.init(); SFX.click(); hostRoom(); };
     $('btnBot').onclick = () => { SFX.init(); SFX.click(); startBot(); };
     $('btnCancel').onclick = () => { SFX.click(); toMenu(); };
     $('btnCopy').onclick = copyLink;
+    $('btnAddBot').onclick = () => { SFX.click(); addBotSeat(); };
+    $('btnStart').onclick = () => { SFX.click(); hostStart(); };
     $('btnRematch').onclick = rematch;
+    $('btnLobby').onclick = () => { SFX.click(); hostBackToLobby(); };
     $('btnMenu').onclick = () => { SFX.click(); toMenu(); };
     $('btnMute').onclick = () => { const m = SFX.toggle(); $('btnMute').textContent = m ? '🔇' : '🔊'; };
     $('btnMute').textContent = SFX.muted ? '🔇' : '🔊';
@@ -60,7 +73,7 @@ const UI = (() => {
     addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
       if (e.code === 'KeyM') $('btnMute').click();
-      if (e.code === 'Escape' && (screen === 'game')) $('btnLeave').click();
+      if (e.code === 'Escape' && screen === 'game') $('btnLeave').click();
     });
     addEventListener('pointerdown', () => SFX.init(), { once: true });
   }
@@ -70,10 +83,11 @@ const UI = (() => {
     $('swatches').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === prof.color));
     const h = HATS.find(x => x[0] === prof.hat);
     $('hatName').textContent = h ? h[1] : 'No hat';
-    $('diff').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.d === botLevel));
+    $('diff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d !== undefined ? +b.dataset.d === botLevel : +b.dataset.n === botCount));
     $('stWins').textContent = prof.wins; $('stStreak').textContent = prof.streak; $('stBest').textContent = prof.best;
   }
-  let previewBounce = 0;
+  let previewBounce = 0, lastMX = 0, lastMY = 0;
+  addEventListener('mousemove', e => { lastMX = e.clientX; lastMY = e.clientY; });
   function drawPreview(t) {
     const c = $('preview'); if (!c || screen !== 'menu') return;
     const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
@@ -82,35 +96,40 @@ const UI = (() => {
     const hop = Math.abs(Math.sin(t * 2.2)) * 14 + previewBounce * 20;
     const sq = 1 + Math.sin(t * 4.4) * 0.05;
     const r = c.getBoundingClientRect();
-    const aim = Math.atan2((lastMY - (r.top + r.height / 2)), lastMX - (r.left + r.width / 2));
+    const aim = Math.atan2(lastMY - (r.top + r.height / 2), lastMX - (r.left + r.width / 2));
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(85, 132, 34 - hop * 0.6, 7, 0, 0, TAU); g.fill();
     drawBlob(g, 85, 96 - hop, 34, prof.color, prof.hat, aim, t, { sqx: 1 / sq, sqy: sq, blink: (t % 3.5) < 0.12 });
   }
-  let lastMX = 0, lastMY = 0;
-  addEventListener('mousemove', e => { lastMX = e.clientX; lastMY = e.clientY; });
 
+  // the menu background: a few bots brawling
   function attract() {
-    const a = COLORS.filter(c => c !== prof.color);
-    const c1 = a[randi(a.length)], c2 = a.filter(c => c !== c1)[randi(a.length - 1)];
-    startGame('attract', { profiles: [{ name: 'A', color: c1, hat: HATS[randi(HATS.length)][0] }, { name: 'B', color: c2, hat: HATS[randi(HATS.length)][0] }] });
+    const n = 2 + randi(3), cols = COLORS.slice().sort(() => Math.random() - 0.5);
+    const players = [];
+    for (let i = 0; i < n; i++) players.push({ name: 'Bot', color: cols[i], hat: HATS[randi(HATS.length)][0], owner: 'b', bl: 1 });
+    startGame('attract', { players });
   }
   function toMenu() {
     Net.close();
     if (location.search.includes('join=')) { const q = new URLSearchParams(location.search); q.delete('join'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
-    joinCode = null; rematchMe = rematchThem = false;
+    seats = [];
     $('results').classList.add('hidden');
     show('menu'); refreshProfile(); attract();
   }
 
-  // ------------------------------------------------ bot
-  function startBot() {
-    const bc = COLORS.filter(c => c !== prof.color)[randi(COLORS.length - 1)];
-    show('game');
-    startGame('bot', { botLevel, profiles: [myProfile(), { name: BOT_NAMES[botLevel], color: bc, hat: ['none', 'antenna', 'crown'][botLevel] }] });
+  // ------------------------------------------------ bots
+  function botSeat(k, level, taken) {
+    const color = COLORS.find(c => !taken.includes(c)) || COLORS[k % COLORS.length];
+    return { owner: 'b', name: BOT_NAMES[level][k % 3], color, hat: BOT_HATS[level], bl: level };
   }
-  const myProfile = () => ({ name: prof.name, color: prof.color, hat: unlocked(prof.hat) ? prof.hat : 'none', lvl: prof.lvl });
+  function startBot() {
+    const me = Object.assign({ owner: 0 }, myProfile());
+    const list = [me];
+    for (let k = 0; k < botCount; k++) list.push(botSeat(k, botLevel, list.map(s => s.color)));
+    show('game');
+    startGame('bot', { botLevel, players: list });
+  }
 
-  // ------------------------------------------------ online
+  // ------------------------------------------------ online: lobby
   function linkFor(code) {
     const q = new URLSearchParams(location.search); q.delete('join'); q.set('join', code);
     return location.origin + location.pathname + '?' + q.toString();
@@ -119,10 +138,49 @@ const UI = (() => {
     show('lobby');
     $('lobbyTitle').textContent = title; $('lobbyText').textContent = text;
     $('linkbox').classList.toggle('hidden', !opts.link); $('lobbyCodeWrap').classList.toggle('hidden', !opts.code);
-    $('lobbyDots').classList.toggle('hidden', !!opts.err);
+    $('lobbyDots').classList.toggle('hidden', !!opts.err || !!opts.seats);
+    $('seats').classList.toggle('hidden', !opts.seats);
     $('lobbyErr').classList.toggle('hidden', !opts.err); $('lobbyErr').textContent = opts.err || '';
     if (opts.code) $('lobbyCode').textContent = opts.code;
     if (opts.link) $('lobbyLink').value = opts.link;
+    const host = Net.role === 'host' && opts.seats;
+    $('btnAddBot').classList.toggle('hidden', !host); $('btnStart').classList.toggle('hidden', !host);
+    $('btnCancel').textContent = opts.seats ? 'Leave' : 'Back';
+    if (opts.seats) renderSeats();
+  }
+  let shownSeats = new Set();
+  function renderSeats() {
+    const host = Net.role === 'host';
+    const keyOf = s => s.owner + ':' + s.name + ':' + s.color, now = new Set(seats.map(keyOf));
+    let html = '';
+    for (let k = 0; k < 4; k++) {
+      const s = seats[k];
+      if (!s) { html += `<div class="seat empty"><div class="blob"></div>${host ? 'Waiting for a friend…' : 'Open seat'}</div>`; continue; }
+      const tag = s.owner === 'b' ? 'BOT · ' + ['EASY', 'NORMAL', 'HARD'][s.bl] : s.owner === 0 ? 'HOST' : 'PLAYER';
+      const you = (host && s.owner === 0) || (!host && s.owner === Net.myId);
+      html += `<div class="seat${shownSeats.has(keyOf(s)) ? '' : ' new'}" style="border-color:${s.color}"><div class="blob" style="background:${s.color}"></div><div class="nm" style="color:${s.color}">${escapeHtml(s.name)}</div><div class="tag">${you ? 'YOU · ' : ''}${tag}</div>${host && s.owner !== 0 ? `<button class="kick" data-k="${k}" title="Remove">✕</button>` : ''}</div>`;
+    }
+    $('seats').innerHTML = html; shownSeats = now;
+    $('seats').querySelectorAll('.kick').forEach(b => b.onclick = () => { SFX.click(); kickSeat(+b.dataset.k); });
+    if (host) {
+      $('btnStart').disabled = seats.length < 2; $('btnStart').style.opacity = seats.length < 2 ? 0.5 : 1;
+      $('btnAddBot').disabled = seats.length >= 4; $('btnAddBot').style.opacity = seats.length >= 4 ? 0.5 : 1;
+      $('lobbyText').textContent = seats.length < 2 ? 'Send this link to up to 3 friends (or add bots), then start.' : `${seats.length} players ready. Start whenever you like — more can still join.`;
+    }
+  }
+  function broadcastSeats() { Net.send({ t: 'lobby', seats }); renderSeats(); }
+  function freeColor(want) { const taken = seats.map(s => s.color); return taken.includes(want) ? (COLORS.find(c => !taken.includes(c)) || want) : want; }
+  function addBotSeat() {
+    if (seats.length >= 4) return;
+    const k = seats.filter(s => s.owner === 'b').length;
+    seats.push(botSeat(k, botLevel, seats.map(s => s.color)));
+    broadcastSeats();
+  }
+  function kickSeat(k) {
+    const s = seats[k]; if (!s || s.owner === 0) return;
+    seats.splice(k, 1);
+    if (s.owner !== 'b') Net.kick(s.owner);
+    broadcastSeats();
   }
   function copyLink() {
     const v = $('lobbyLink').value; SFX.click();
@@ -130,60 +188,78 @@ const UI = (() => {
     if (navigator.clipboard) navigator.clipboard.writeText(v).then(done, () => { $('lobbyLink').select(); document.execCommand('copy'); done(); });
     else { $('lobbyLink').select(); document.execCommand('copy'); done(); }
   }
+  function hostLobbyScreen() {
+    lobby('Room ready!', '', { code: Net.code, link: linkFor(Net.code), seats: true });
+  }
   function hostRoom() {
     lobby('Opening a room…', 'Talking to the matchmaking server.', {});
     wireNet();
-    Net.onReady = code => {
-      lobby('Room ready!', 'Send this link to a friend. The match starts the moment they open it.', { code, link: linkFor(code) });
-    };
+    seats = [Object.assign({ owner: 0 }, myProfile())];
+    Net.accepting = () => screen === 'lobby' && seats.length < 4;
+    Net.onReady = () => hostLobbyScreen();
     Net.host(Net.makeCode());
   }
   function joinRoom(code) {
-    joinCode = code;
     lobby('Joining room ' + code + '…', 'Connecting to your friend.', {});
     wireNet();
     Net.join(code);
   }
   function wireNet() {
-    rematchMe = rematchThem = false;
+    // guest: connected to the host
     Net.onOpen = () => {
       SFX.init();
       Net.send({ t: 'hello', p: myProfile() });
-      if (Net.role === 'guest') {
-        // players exist right away; the host's 'match' message fills in names and colors
-        show('game');
-        startGame('online', { role: 'guest', me: 1, profiles: [{ name: 'Host', color: '#ffffff', hat: 'none' }, myProfile()] });
-        toast('Connected! Get ready…');
-      } else lobby('Friend found!', 'Starting…', {});
+      lobby('You\'re in!', 'Waiting for the host to start the match…', { seats: true });
     };
-    Net.onClose = reason => { if (screen === 'menu') return; toast(reason || 'Opponent left the match', 3500); toMenu(); };
+    Net.onClose = reason => { if (screen === 'menu') return; toast(reason || 'The host left', 3500); toMenu(); };
     Net.onError = msg => { lobby('Could not connect', '', { err: msg }); };
+    // host: guests coming and going
+    Net.onPeerJoin = () => {};
+    Net.onPeerLeave = id => {
+      const k = seats.findIndex(s => s.owner === id);
+      if (k >= 0) { const s = seats[k]; seats.splice(k, 1); if (screen === 'lobby') { broadcastSeats(); toast(s.name + ' left'); } }
+      if (G.mode === 'online') { const p = G.players.find(q => q.owner === id && !q.gone); if (p) dispatch({ t: 'left', i: p.i }); }
+    };
   }
-  function onNet(m) {
-    if (m.t === 'hello' && Net.role === 'host' && G.mode !== 'online') {
-      guestProfile = m.p;
-      const mine = myProfile();
-      if (guestProfile.color === mine.color) guestProfile.color = COLORS.find(c => c !== mine.color);
-      show('game');
-      startGame('online', { role: 'host', me: 0, profiles: [mine, guestProfile] });
-      toast(guestProfile.name + ' joined!');
-    } else if (m.t === 'rematch') {
-      rematchThem = true; toast('Opponent wants a rematch!');
-      if (Net.role === 'host' && rematchMe) doRematch();
-      else $('btnRematch').textContent = 'Rematch! (they\'re ready)';
+  function onNet(m, from) {
+    if (m.t === 'hello' && Net.role === 'host') {
+      if (seats.some(s => s.owner === from)) return;
+      if (seats.length >= 4 || screen !== 'lobby') { Net.kick(from); return; }
+      const s = Object.assign({ owner: from }, m.p, { color: freeColor(m.p.color) });
+      seats.push(s); broadcastSeats(); SFX.point(); toast(s.name + ' joined!');
+    } else if (m.t === 'lobby' && Net.role === 'guest') {
+      seats = m.seats;
+      if (screen === 'lobby') renderSeats();
+    } else if (m.t === 'lobbyback' && Net.role === 'guest') {
+      G.mode = 'none'; lobby('Back in the lobby', 'Waiting for the host to start the next match…', { seats: true });
+      attract();
     }
+  }
+  function hostStart() {
+    if (seats.length < 2) return;
+    show('game');
+    startGame('online', { role: 'host', myId: 0, players: seats.map(s => ({ name: s.name, color: s.color, hat: s.hat, owner: s.owner, bl: s.bl })) });
+  }
+  // guest: the host started a match
+  function enterMatch() {
+    if (G.mode === 'online' && screen !== 'lobby') return;
+    show('game');
+    startGame('online', { role: 'guest', myId: Net.myId });
+    toast('Here we go!');
+  }
+  function hostBackToLobby() {
+    // keep the people still here, drop anyone who left
+    seats = seats.filter(s => s.owner === 0 || s.owner === 'b' || G.players.some(p => p.owner === s.owner && !p.gone));
+    Net.send({ t: 'lobbyback' });
+    G.tasks = [];
+    hostLobbyScreen();
+    broadcastSeats();
+    attract(); G.mode = 'attract';
   }
   function rematch() {
     SFX.click();
     if (G.mode === 'bot') { $('results').classList.add('hidden'); startBot(); return; }
-    if (rematchMe) return;
-    rematchMe = true; $('btnRematch').textContent = 'Waiting…';
-    Net.send({ t: 'rematch' });
-    if (Net.role === 'host' && rematchThem) doRematch();
-  }
-  function doRematch() {
-    rematchMe = rematchThem = false;
-    hostStartMatch();
+    if (Net.role === 'host') { show('game'); hostStartMatch(); }
   }
 
   // ------------------------------------------------ cards
@@ -195,13 +271,24 @@ const UI = (() => {
       <ul class="cstats">${c.good.map(s => `<li class="good">${s}</li>`).join('')}${c.bad.map(s => `<li class="bad">${s}</li>`).join('')}</ul>
       </div><div class="back">S</div></div></div>`;
   }
-  function showCards(ids, picker, interactive) {
-    pickedLocal = false;
-    const el = $('cards'); el.classList.remove('hidden');
+  // Everyone who lost the round picks at once. You see your own hand; if you won, you watch the
+  // only picker's hand (two players) or a row of who is still choosing.
+  function showPick(hands) {
+    const pickers = Object.keys(hands).map(Number);
+    const me = G.players[G.me];
+    $('cards').classList.remove('hidden');
+    $('hand').innerHTML = ''; hand = []; handOwner = -1;
+    if (me && me.ctrl === 'human' && hands[me.i]) dealHand(hands[me.i], me, true);
+    else if (pickers.length === 1) dealHand(hands[pickers[0]], G.players[pickers[0]], false);
+    else { $('cardsTitle').textContent = 'PICKING CARDS…'; $('cardsTitle').style.color = '#ffe9a8'; $('cardsSub').textContent = 'Everyone who lost that round gets an upgrade. Watch out…'; }
+    renderPills();
+  }
+  function dealHand(ids, picker, interactive) {
+    pickedLocal = false; handOwner = picker.i; handLive = interactive;
     $('cardsTitle').textContent = interactive ? 'PICK A CARD' : (picker.name.toUpperCase() + ' IS PICKING…');
     $('cardsTitle').style.color = picker.color;
     $('cardsSub').textContent = interactive ? 'You lost that round. Choose an upgrade and get your revenge.' : 'They lost the round, so they get an upgrade. Watch out…';
-    const h = $('hand'); h.innerHTML = '';
+    const h = $('hand');
     hand = ids.map((id, i) => {
       const d = document.createElement('div');
       d.className = 'card r' + CARD_BY_ID[id].rar + (interactive ? ' live' : '');
@@ -211,7 +298,7 @@ const UI = (() => {
       d.style.setProperty('--rz', (i - 2) * 12 + 'deg');
       d.innerHTML = cardHTML(id);
       h.appendChild(d);
-      setTimeout(() => { d.classList.add('dealt'); if (G.mode !== 'attract') SFX.flip(); }, 120 + i * 110);
+      setTimeout(() => { d.classList.add('dealt'); SFX.flip(); }, 120 + i * 110);
       if (interactive) {
         d.addEventListener('mousemove', e => {
           const r = d.getBoundingClientRect();
@@ -219,24 +306,43 @@ const UI = (() => {
           d.style.setProperty('--rx', -((e.clientY - r.top) / r.height - 0.5) * 22 + 'deg');
         });
         d.addEventListener('mouseleave', () => { d.style.setProperty('--rx', '0deg'); d.style.setProperty('--ry', '0deg'); });
-        d.addEventListener('mouseenter', () => { if (pickedLocal) return; SFX.hover(); send({ t: 'hov', i }); });
+        d.addEventListener('mouseenter', () => { if (pickedLocal) return; SFX.hover(); if (G.pending && G.pending.size === 1) send({ t: 'hov', i }); });
         d.addEventListener('click', () => {
           if (pickedLocal || !d.classList.contains('dealt')) return;
-          pickedLocal = true; localPick(id);
+          pickedLocal = true; localPick(picker.i, id);
         });
       }
       return d;
     });
   }
+  function renderPills() {
+    const el = $('pickWait');
+    const pickers = G.hands ? Object.keys(G.hands).map(Number) : [];
+    if (pickers.length < 2) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    el.innerHTML = pickers.map(i => {
+      const p = G.players[i]; if (!p) return '';
+      const done = !G.pending.has(i), last = done && p.cards.length ? CARD_BY_ID[p.cards[p.cards.length - 1]] : null;
+      const st = p.gone ? 'left' : done ? (last ? `${last.icon} ${last.name}` : 'done') : '<span class="thinking">choosing…</span>';
+      return `<div class="pill${done ? ' done' : ''}" style="--pc:${p.color}"><i></i>${escapeHtml(p.name)} <span class="st">${st}</span></div>`;
+    }).join('');
+  }
   function remoteHover(i) {
+    if (handLive) return;
     hand.forEach((d, k) => d.classList.toggle('peek', k === i));
     if (hand[i]) SFX.hover();
   }
+  function onGrant(who, c) {
+    if (who >= 0 && who === handOwner && hand.length) {
+      animatePick(c, G.players[who]);
+      if (handLive && G.pending.size > 0) setTimeout(() => { if (G.phase === 'pick') { $('cardsTitle').textContent = 'WAITING FOR THE OTHERS…'; $('cardsSub').textContent = 'Nice pick. Let\'s see what they take.'; } }, 1300);
+    } else if (who >= 0) SFX.flip();
+    renderPills();
+  }
   function animatePick(id, p) {
-    if (!hand.length) return;
-    const ids = hand.map(d => d);
-    const idx = G.pickCards ? G.pickCards.indexOf(id) : -1;
+    const idx = (G.hands[p.i] || []).indexOf(id);
     SFX.pick();
+    const N = G.players.length, stage = $('stage').getBoundingClientRect();
     hand.forEach((d, k) => {
       d.classList.remove('peek', 'live');
       if (k === idx) {
@@ -244,54 +350,62 @@ const UI = (() => {
         const r = d.getBoundingClientRect(), hr = $('hand').getBoundingClientRect();
         const dx = (hr.left + hr.width / 2 - (r.left + r.width / 2)) / stageScale;
         d.style.transform = `translate(${dx}px, -30px) scale(1.25)`;
-        setTimeout(() => {
-          d.classList.add('fly');
-          d.style.transform = `translate(${dx + (p.i === 0 ? -700 : 700)}px, 260px) scale(.2) rotate(${p.i === 0 ? -40 : 40}deg)`;
-        }, 1100);
+        // then fly down to this player's card row
+        const tx = ((W / N) * (p.i + 0.5)) - ((r.left - stage.left) / stageScale + r.width / stageScale / 2);
+        const ty = (H - 28) - ((r.top - stage.top) / stageScale + r.height / stageScale / 2);
+        setTimeout(() => { d.classList.add('fly'); d.style.transform = `translate(${tx}px, ${ty}px) scale(.15) rotate(${tx < 0 ? -40 : 40}deg)`; }, 1100);
       } else setTimeout(() => d.classList.add('discard'), k * 50);
     });
-    // burst on the arena behind the overlay
-    const x = p.i === 0 ? 120 : W - 120;
+    const col = RARITY[CARD_BY_ID[id].rar].color;
     setTimeout(() => {
-      burst(x, H - 40, 30, [p.color, '#ffffff', RARITY[CARD_BY_ID[id].rar].color], 700, { angle: -Math.PI / 2, arc: 0.9, type: 'spark', lmin: 0.3, lmax: 0.7 });
-      ring(x, H - 40, 10, 120, RARITY[CARD_BY_ID[id].rar].color, 0.5, 6);
+      const w = screenToWorld((W / N) * (p.i + 0.5), H - 40);
+      burst(w.x, w.y, 30, [p.color, '#ffffff', col], 700, { angle: -Math.PI / 2, arc: 0.9, type: 'spark', lmin: 0.3, lmax: 0.7 });
+      ring(w.x, w.y, 10, 120, col, 0.5, 6);
     }, 1500);
-    void ids;
   }
-  function hideCards() { $('cards').classList.add('hidden'); hand = []; }
+  function hideCards() { $('cards').classList.add('hidden'); $('pickWait').classList.add('hidden'); hand = []; handOwner = -1; handLive = false; }
 
   // ------------------------------------------------ results & progression
   function showResults(w) {
-    const meWon = w === G.me;
-    const opp = G.players[1 - G.me], me = G.players[G.me];
-    const myScore = G.scores[G.me], oppScore = G.scores[1 - G.me];
-    // xp
-    const online = G.mode === 'online';
-    let gain = (meWon ? (online ? 150 : [60, 100, 160][G.botLevel]) : (online ? 60 : 30)) + myScore * (online ? 25 : 15) + Math.round((G.stats.dmg[G.me] || 0) / 20);
+    const me = G.players[G.me], meWon = w === G.me && me && me.ctrl === 'human';
+    const online = G.mode === 'online', N = G.players.length;
+    const myScore = G.scores[G.me] || 0;
+    const winBase = online ? 150 : [60, 100, 160][G.botLevel] * (1 + 0.35 * (N - 2));
+    const gain = Math.round((meWon ? winBase : (online ? 60 : 30)) + myScore * (online ? 25 : 15) + (G.stats.dmg[G.me] || 0) / 20);
     if (meWon) { prof.wins++; prof.streak++; prof.best = Math.max(prof.best, prof.streak); } else { prof.losses++; prof.streak = 0; }
     const startLvl = prof.lvl, startXp = prof.xp;
-    prof.xp += gain; const unlocks = [];
-    while (prof.xp >= xpNeed(prof.lvl)) { prof.xp -= xpNeed(prof.lvl); prof.lvl++; HATS.filter(h => h[2] === prof.lvl).forEach(h => unlocks.push(h[1])); }
+    prof.xp += gain;
+    while (prof.xp >= xpNeed(prof.lvl)) { prof.xp -= xpNeed(prof.lvl); prof.lvl++; }
     save();
-    // screen
     setTimeout(() => {
       show('results');
-      $('resTitle').textContent = meWon ? 'VICTORY!' : 'DEFEAT';
+      const winner = G.players[w];
+      $('resTitle').textContent = meWon ? 'VICTORY!' : (w < 0 ? 'MATCH OVER' : 'DEFEAT');
       $('resTitle').style.color = meWon ? me.color : '#ff8a9e';
-      $('resScore').innerHTML = `<span style="color:${me.color}">${myScore}</span> – <span style="color:${opp.color}">${oppScore}</span> &nbsp;vs ${escapeHtml(opp.name)}`;
+      if (N === 2 && me) {
+        const opp = G.players[1 - G.me];
+        $('resScore').innerHTML = `<span style="color:${me.color}">${myScore}</span> – <span style="color:${opp.color}">${G.scores[1 - G.me]}</span> &nbsp;vs ${escapeHtml(opp.name)}`;
+      } else {
+        const order = G.players.slice().sort((a, b) => (G.scores[b.i] - G.scores[a.i]) || (a.i === w ? -1 : b.i === w ? 1 : 0));
+        $('resScore').innerHTML = (winner && !meWon ? `<div style="color:${winner.color}">${escapeHtml(winner.name)} wins!</div>` : '') +
+          `<div class="ranks">${order.map((p, k) => `<div class="${p.gone ? 'gone' : ''}" style="color:${p.color}"><span>${k + 1}. ${escapeHtml(p.name)}${p.i === G.me && p.ctrl === 'human' ? ' (you)' : ''}</span><span>${G.scores[p.i]}</span></div>`).join('')}</div>`;
+      }
       $('resStreak').innerHTML = meWon && prof.streak >= 2 ? `<div class="streak">🔥 ${prof.streak} win streak!</div>` : '';
       const acc = G.stats.shots[G.me] ? Math.round(100 * Math.min(1, G.stats.hits[G.me] / G.stats.shots[G.me])) : 0;
-      $('resStats').innerHTML = `<div><b>${Math.round(G.stats.dmg[G.me])}</b>damage dealt</div><div><b>${acc}%</b>volleys landed</div><div><b>${G.stats.kills[G.me]}</b>knockouts</div><div><b>${me.cards.length}</b>cards picked</div>`;
-      $('btnRematch').textContent = 'Rematch';
+      $('resStats').innerHTML = `<div><b>${Math.round(G.stats.dmg[G.me] || 0)}</b>damage dealt</div><div><b>${acc}%</b>volleys landed</div><div><b>${G.stats.kills[G.me] || 0}</b>knockouts</div><div><b>${me ? me.cards.length : 0}</b>cards picked</div>`;
+      const guest = online && Net.role === 'guest';
+      $('btnRematch').classList.toggle('hidden', guest); $('btnLobby').classList.toggle('hidden', !online || guest);
+      $('resWait').classList.toggle('hidden', !guest);
+      $('btnRematch').textContent = 'Rematch'; $('btnMenu').textContent = online ? 'Leave' : 'Menu';
       $('resUnlock').innerHTML = '';
-      animateXp(startLvl, startXp, gain, unlocks);
+      animateXp(startLvl, startXp, gain);
     }, 1200);
     if (meWon) {
       SFX.win();
-      for (let k = 0; k < 160; k++) setTimeout(() => part({ x: rand(0, W), y: -20, vx: rand(-80, 80), vy: rand(100, 400), life: 3, max: 3, size: rand(8, 14), color: [me.color, '#ffd23f', '#ffffff', '#4fe0c0', '#ff4f9a'][randi(5)], type: 'confetti', grav: 200, drag: 0.99, vr: rand(-10, 10) }), k * 12);
+      for (let k = 0; k < 160; k++) setTimeout(() => { const p = screenToWorld(rand(0, W), -20); part({ x: p.x, y: p.y, vx: rand(-80, 80), vy: rand(100, 400), life: 3, max: 3, size: rand(8, 14), color: [me.color, '#ffd23f', '#ffffff', '#4fe0c0', '#ff4f9a'][randi(5)], type: 'confetti', grav: 200, drag: 0.99, vr: rand(-10, 10) }); }, k * 12);
     } else SFX.lose();
   }
-  function animateXp(lvl, xp, gain, unlocks) {
+  function animateXp(lvl, xp, gain) {
     let shown = 0, l = lvl, x = xp;
     $('resLvl').textContent = 'Level ' + l;
     const tick = () => {
@@ -313,7 +427,6 @@ const UI = (() => {
     setTimeout(tick, 600);
   }
   function hideResults() { if (screen === 'results') show('game'); }
-  const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function init() {
     buildMenu(); refreshProfile();
@@ -325,5 +438,5 @@ const UI = (() => {
     const loop = t => { drawPreview(t / 1000); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
-  return { init, showCards, remoteHover, animatePick, hideCards, showResults, hideResults, onNet, toast, get screen() { return screen; }, prof: () => prof };
+  return { init, showPick, onGrant, remoteHover, hideCards, showResults, hideResults, onNet, enterMatch, toast, get screen() { return screen; }, prof: () => prof };
 })();

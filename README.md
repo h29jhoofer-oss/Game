@@ -29,15 +29,19 @@ Some words only work in the right place, or at the right hour. Read the codex.
 
 # SCRAPPERS
 
-A fast 1v1 shooter where **losing a round makes you stronger**. Whoever loses a round picks one of
-five upgrade cards: bouncy bullets, explosions, shields that reflect, revives and more. Cards stack,
-builds get ridiculous, and the first player to win 5 rounds takes the match.
+A fast 2–4 player shooter where **losing a round makes you stronger**. The last one standing wins the
+round, and everyone else picks one of five upgrade cards: bouncy bullets, explosions, shields that
+reflect, revives and more. Cards stack, builds get ridiculous, and the first player to win 5 rounds
+takes the match. The arenas grow with the number of players, and the camera zooms to keep everyone
+in view.
 
 **Play:** https://h29jhoofer-oss.github.io/Game/scrappers/
 
-- **Play a friend:** click *Play a friend*, copy the link, and send it. The match starts as soon as
-  your friend opens it. It runs peer-to-peer in the browser, so no accounts or installs are needed.
-- **Practice vs bot:** Easy, Normal or Hard.
+- **Play friends:** click *Play friends*, copy the link, and send it to up to 3 people. Everyone who
+  opens it shows up in your lobby; fill empty seats with bots if you like, then press *Start match*.
+  It runs peer-to-peer in the browser (your browser hosts the room), so no accounts or installs are
+  needed. If someone leaves mid-match, the rest keep playing.
+- **Practice vs bots:** 1–3 bots, Easy, Normal or Hard.
 
 | Input | Action |
 |---|---|

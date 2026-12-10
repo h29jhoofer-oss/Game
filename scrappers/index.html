@@ -136,6 +136,32 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .xpbar.big i { transition: none; }
 .lvlup { font-family: var(--font); font-size: 30px; color: var(--sun); animation: slam .5s cubic-bezier(.3,1.6,.5,1); }
 .res-btns { display: flex; justify-content: center; gap: 16px; }
+.diff .sep { width: 10px; }
+.lobby-btns { display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
+.lobby-btns .btn { font-size: 22px; padding: 10px 20px 12px; }
+.seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 6px 0 18px; }
+.seat { position: relative; background: rgba(255,255,255,.07); border: 3px solid rgba(255,255,255,.12); border-radius: 16px; padding: 14px 6px 10px; min-height: 128px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.seat.new { animation: pop .4s cubic-bezier(.3,1.6,.5,1); }
+.seat .blob { width: 46px; height: 46px; border-radius: 50%; border: 4px solid rgba(0,0,0,.35); position: relative; animation: bob 1.8s ease-in-out infinite; }
+.seat .blob::before, .seat .blob::after { content: ''; position: absolute; top: 13px; width: 10px; height: 10px; background: #fff; border-radius: 50%; box-shadow: inset 3px 2px 0 2px #1a1420; }
+.seat .blob::before { left: 9px; } .seat .blob::after { right: 9px; }
+.seat .nm { font-family: var(--font); font-size: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat .tag { font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: .7; }
+.seat.empty { border-style: dashed; justify-content: center; opacity: .55; font-weight: 800; font-size: 14px; }
+.seat.empty .blob { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); animation: dot 1.4s ease-in-out infinite; }
+.seat .kick { position: absolute; top: 4px; right: 6px; background: none; color: #fff; opacity: .6; font-size: 16px; }
+.seat .kick:hover { opacity: 1; }
+.pickwait { display: flex; gap: 12px; margin-top: 26px; flex-wrap: wrap; justify-content: center; }
+.pickwait .pill { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.08); border: 2px solid var(--pc); border-radius: 99px; padding: 6px 14px 6px 8px; font-family: var(--font); font-size: 18px; }
+.pickwait .pill i { width: 18px; height: 18px; border-radius: 50%; background: var(--pc); }
+.pickwait .pill .st { font-family: var(--body); font-weight: 800; font-size: 14px; opacity: .8; }
+.pickwait .pill.done { animation: pop .4s cubic-bezier(.3,1.6,.5,1); background: rgba(255,255,255,.16); }
+.pickwait .pill .thinking { display: inline-block; animation: dot 1s ease-in-out infinite; }
+.ranks { display: flex; flex-direction: column; gap: 6px; width: 70%; margin: 4px auto 16px; }
+.ranks div { display: flex; justify-content: space-between; font-family: var(--font); font-size: 24px; background: rgba(255,255,255,.06); border-radius: 12px; padding: 4px 16px; opacity: 0; animation: up .4s forwards; }
+.ranks div.gone { filter: grayscale(.8) brightness(.6); }
+.ranks div:nth-child(2) { animation-delay: .1s; } .ranks div:nth-child(3) { animation-delay: .2s; } .ranks div:nth-child(4) { animation-delay: .3s; }
+.res-wait { font-weight: 800; opacity: .8; margin-bottom: 12px; }
 #toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%) translateY(-120px); background: var(--paper); color: var(--ink); font-weight: 800; font-size: 18px; padding: 12px 22px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); transition: transform .4s cubic-bezier(.3,1.6,.5,1); z-index: 20; }
 #toast.on { transform: translateX(-50%) translateY(0); }
 .streak { display: inline-block; font-family: var(--font); color: #ff9a3d; font-size: 22px; margin-bottom: 10px; animation: wiggle .8s .6s; }
@@ -148,16 +174,16 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
   <div id="menu" class="screen hidden">
     <div class="left">
       <h1 class="logo" id="logo"></h1>
-      <div class="tagline">A 1v1 duel where <b>losing a round makes you stronger.</b><br>Pick cards. Build something ridiculous. Blast your friend.</div>
+      <div class="tagline">A 2–4 player brawl where <b>losing a round makes you stronger.</b><br>Pick cards. Build something ridiculous. Blast your friends.</div>
       <div class="menu-buttons">
-        <button class="btn hot big" id="btnOnline">⚔ Play a friend<span class="sub">get a link to send them</span></button>
-        <button class="btn mint" id="btnBot">🤖 Practice vs bot</button>
-        <div class="diff" id="diff"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button></div>
+        <button class="btn hot big" id="btnOnline">⚔ Play friends<span class="sub">up to 4 players · get a link to send them</span></button>
+        <button class="btn mint" id="btnBot">🤖 Practice vs bots</button>
+        <div class="diff" id="diff"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button><span class="sep"></span><button data-n="1">1 bot</button><button data-n="2">2 bots</button><button data-n="3">3 bots</button></div>
       </div>
       <div class="howto">
         <kbd>A</kbd><kbd>D</kbd> move &nbsp; <kbd>W</kbd>/<kbd>Space</kbd> jump (wall-jump too) &nbsp; <b>Mouse</b> aim &nbsp; <b>Left click</b> shoot<br>
         <b>Right click</b> / <kbd>Shift</kbd> block — blocks every bullet for a split second &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>M</kbd> mute<br>
-        First to <b>5 rounds</b> wins. The loser of each round picks a card. Gamepads work too.
+        Last one standing wins the round. First to <b>5 rounds</b> wins. Everyone who lost picks a card. Bigger groups get bigger arenas.
       </div>
     </div>
     <div class="profile">
@@ -177,13 +203,14 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
       <p id="lobbyText">Send this link to a friend. The match starts the moment they open it.</p>
       <div id="lobbyCodeWrap"><div class="code" id="lobbyCode">-----</div></div>
       <div class="linkbox" id="linkbox"><input id="lobbyLink" readonly><button class="btn" id="btnCopy">Copy</button></div>
+      <div class="seats hidden" id="seats"></div>
       <div class="dots" id="lobbyDots"><span></span><span></span><span></span></div>
       <p id="lobbyErr" class="err hidden"></p>
-      <button class="btn ghost" id="btnCancel">Back</button>
+      <div class="lobby-btns"><button class="btn ghost" id="btnCancel">Back</button><button class="btn mint hidden" id="btnAddBot">+ Add bot</button><button class="btn hot hidden" id="btnStart">Start match</button></div>
     </div>
   </div>
 
-  <div id="cards" class="hidden"><h2 id="cardsTitle">PICK A CARD</h2><div class="sub" id="cardsSub"></div><div class="hand" id="hand"></div></div>
+  <div id="cards" class="hidden"><h2 id="cardsTitle">PICK A CARD</h2><div class="sub" id="cardsSub"></div><div class="hand" id="hand"></div><div class="pickwait hidden" id="pickWait"></div></div>
 
   <div id="results" class="screen hidden">
     <div class="panel">
@@ -192,7 +219,8 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
       <div class="res-score" id="resScore">5 – 2</div>
       <div class="res-stats" id="resStats"></div>
       <div class="xpwrap"><div class="xphead"><span id="resLvl">Level 1</span><span id="resXp">+0 XP</span></div><div class="xpbar big"><i id="resXpFill"></i></div><div id="resUnlock"></div></div>
-      <div class="res-btns"><button class="btn hot" id="btnRematch">Rematch</button><button class="btn ghost" id="btnMenu">Menu</button></div>
+      <div class="res-wait hidden" id="resWait">Waiting for the host to start the next match…</div>
+      <div class="res-btns"><button class="btn hot" id="btnRematch">Rematch</button><button class="btn mint" id="btnLobby">Back to lobby</button><button class="btn ghost" id="btnMenu">Menu</button></div>
     </div>
   </div>
 
