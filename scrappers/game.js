@@ -159,7 +159,7 @@ let padState = { mx: 0, ax: 0, ay: 0, fire: false, jump: false, block: false, us
 let canvas, ctx, stageScale = 1, dpr = 1;
 
 function setupInput() {
-  const JUMP = ['KeyW', 'Space', 'ArrowUp'], BLOCK = ['ShiftLeft', 'ShiftRight', 'KeyF', 'KeyQ'];
+  const JUMP = ['KeyW', 'ArrowUp'], BLOCK = ['Space', 'ShiftLeft', 'ShiftRight', 'KeyF', 'KeyQ'];
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (!e.repeat) {
@@ -212,7 +212,7 @@ function humanInput(p) {
   let aim = Math.atan2(mw.y - p.y, mw.x - p.x);
   if (padState.use && Math.hypot(padState.ax, padState.ay) > 0.35) aim = Math.atan2(padState.ay, padState.ax);
   const inp = {
-    mx, aim, jumpPress: pressQ.jump > 0, jumpHeld: !!(keys.KeyW || keys.Space || keys.ArrowUp || padState.jump),
+    mx, aim, jumpPress: pressQ.jump > 0, jumpHeld: !!(keys.KeyW || keys.ArrowUp || padState.jump),
     aiming: mouse.l || padState.fire, fire: pressQ.fire > 0, block: pressQ.block > 0, reload: pressQ.reload > 0,
   };
   pressQ.jump = pressQ.block = pressQ.reload = pressQ.fire = 0;
