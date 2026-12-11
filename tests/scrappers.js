@@ -46,6 +46,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const ids=CARDS.map(c=>c.id); G.players[0].cards=ids.slice(0,16); G.players[1].cards=ids.slice(16); G.tasks=[]; beginRound(0,1); })()`);
   await pg.waitForTimeout(8000);
   check('all cards together run without errors', pg.errors.length === 0, pg.errors.join(' | '));
+  // ---- living arenas: every map at every size, with all the legendaries in play
+  check('every arena has its moving parts, boards and hazards', await pg.evaluate(`(()=>{ let ok = true;
+    for (let mi = 0; mi < MAPS.length; mi++) for (const n of [2, 3, 4]) { const a = buildArena(mi, n); const f = MAP_FX[mi];
+      ok = ok && a.movers.length === f.movers.length && a.crumbles.length === f.crumbles.length && a.spikes.length === f.spikes.length && a.flails.length === f.flails.length && a.spawn.length >= n; }
+    return ok; })()`));
+  await pg.evaluate(`(()=>{ const L = CARDS.filter(c => c.rar === 3).map(c => c.id); G.players[0].cards = L.slice(); G.players[1].cards = L.slice(); G.tasks = []; beginRound(4, 1); })()`);
+  await pg.waitForTimeout(6000);
+  check('legendary powers and hazards run without errors', pg.errors.length === 0, pg.errors.join(' | '));
   // ---- practice against 3 bots: bigger arena
   await pg.evaluate(`(()=>{ localStorage.setItem('scr_bots','3'); })()`);
   const pg4 = await open(ctx, BASE);

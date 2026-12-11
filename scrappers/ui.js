@@ -307,7 +307,8 @@ const UI = (() => {
       d.style.setProperty('--rz', (i - 2) * 12 + 'deg');
       d.innerHTML = cardHTML(id);
       h.appendChild(d);
-      setTimeout(() => { d.classList.add('dealt'); SFX.flip(); }, 120 + i * 110);
+      const legend = CARD_BY_ID[id].rar === 3;
+      setTimeout(() => { d.classList.add('dealt'); SFX.flip(); if (legend) { SFX.legendary(); toast('✨ A LEGENDARY card appeared!', 2200); } }, 120 + i * 110 + (legend ? 450 : 0));
       if (interactive) {
         d.addEventListener('mousemove', e => {
           const r = d.getBoundingClientRect();

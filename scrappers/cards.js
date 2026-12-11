@@ -1,11 +1,12 @@
 // Every card changes your stats, usually with a trade-off. The loser of each round picks one of five.
-// rar: 0 common, 1 uncommon, 2 rare. good:[...] green lines, bad:[...] red lines.
+// rar: 0 common, 1 uncommon, 2 rare, 3 legendary (no downsides, very rare). good:[...] green lines, bad:[...] red lines.
 const BASE_STATS = {
   maxhp: 100, speed: 430, jump: 1000, airJumps: 0, size: 20, pgrav: 1,
   dmg: 28, bspeed: 1150, bsize: 5, bgrav: 420, ammo: 3, reload: 1.5, rate: 0.26,
   shots: 1, spread: 0.05, bounces: 0, explode: 0, homing: 0, ghost: 0, life: 2.2,
   lifesteal: 0, poison: 0, slow: 0, knock: 240, blockCd: 3, blockDur: 0.32,
   reflect: 0, shock: 0, refill: 0, blink: 0, blockHeal: 0, regen: 0, revives: 0, burst: 1, split: 0,
+  thunder: 0, hole: 0, fly: 0, armor: 0, ram: 0, drone: 0, infinite: 0, nova: 0,
 };
 
 const CARDS = [
@@ -44,12 +45,21 @@ const CARDS = [
   { id: 'splitter', name: 'Splitter', icon: '✨', rar: 2, desc: 'Bullets shatter into three on walls.', good: ['Split into 3 on impact'], bad: ['-10% damage'], fx: s => { s.split += 3; s.dmg *= 0.9; } },
   { id: 'overclock', name: 'Overclock', icon: '🌪️', rar: 2, desc: 'Become a bullet hose.', good: ['+5 ammo', '+150% fire rate'], bad: ['-55% damage', 'Wild spread'], fx: s => { s.ammo += 5; s.rate *= 0.4; s.dmg *= 0.45; s.spread += 0.12; } },
   { id: 'titan', name: 'Titan', icon: '🗿', rar: 2, desc: 'Absolute unit.', good: ['+150% HP', '+20% damage'], bad: ['+60% size', '-25% speed'], fx: s => { s.maxhp *= 2.5; s.dmg *= 1.2; s.size *= 1.6; s.speed *= 0.75; } },
+  // ---- legendary ----
+  { id: 'thunder', name: 'Thunder God', icon: '🌩️', rar: 3, desc: 'Every shot calls lightning down on the nearest enemy.', good: ['Lightning: 40 dmg', '+20% damage'], bad: [], fx: s => { s.thunder += 1; s.dmg *= 1.2; } },
+  { id: 'singularity', name: 'Singularity', icon: '🕳️', rar: 3, desc: 'Bullets tear open black holes that swallow anyone nearby.', good: ['Black holes on impact', '+15% damage'], bad: [], fx: s => { s.hole += 1; s.dmg *= 1.15; } },
+  { id: 'wings', name: 'Seraph Wings', icon: '🪽', rar: 3, desc: 'Hold jump in the air to fly.', good: ['Flight', '+40% HP', '+15% speed'], bad: [], fx: s => { s.fly += 1; s.maxhp *= 1.4; s.speed *= 1.15; } },
+  { id: 'jugg', name: 'Juggernaut', icon: '🛡️', rar: 3, desc: 'Unstoppable. Run into people to crush them.', good: ['-45% damage taken', 'Ramming: 35 dmg', '+60% HP'], bad: [], fx: s => { s.armor = Math.max(s.armor, 0.45); s.ram += 35; s.maxhp *= 1.6; s.size *= 1.15; } },
+  { id: 'drone', name: 'War Drone', icon: '🛸', rar: 3, desc: 'A loyal drone circles you and shoots on its own.', good: ['Auto-firing drone'], bad: [], fx: s => { s.drone += 1; } },
+  { id: 'infinity', name: 'Infinity Gun', icon: '♾️', rar: 3, desc: 'Never reload again.', good: ['Infinite ammo', '+80% fire rate', '+15% damage'], bad: [], fx: s => { s.infinite = 1; s.rate *= 0.55; s.dmg *= 1.15; } },
+  { id: 'nova', name: 'Supernova', icon: '☀️', rar: 3, desc: 'Blocking unleashes a blinding nova.', good: ['Block: 50 dmg nova', 'Block heals 25 HP'], bad: [], fx: s => { s.nova += 1; } },
 ];
 const CARD_BY_ID = Object.fromEntries(CARDS.map(c => [c.id, c]));
 const RARITY = [
   { name: 'Common', w: 60, color: '#e8e2d4' },
   { name: 'Uncommon', w: 30, color: '#4fe0c0' },
   { name: 'Rare', w: 10, color: '#ffc845' },
+  { name: 'Legendary', w: 5, color: '#ff5cf0' },
 ];
 
 function computeStats(cardIds) {

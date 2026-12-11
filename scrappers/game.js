@@ -40,6 +40,7 @@ function buildArena(mi, n) {
     return [Math.round(cx - nw / 2), Math.round(ty(y)), Math.round(nw), Math.round(nh)];
   });
   const a = { name: base.name, bg: base.bg, block: base.block, rects, WW, WH, spawn: [] };
+  buildFeatures(a, mi, tx, ty, s, sy);
   const spawn0 = base.spawn.map(([x, y]) => [Math.round(tx(x)), Math.round(ty(y))]);
   if (n > 2) { fixReach(a, spawn0); a._spots = null; }
   a.spawn = n > 2 ? pickSpawns(a, spawn0, n) : spawn0;
@@ -71,7 +72,7 @@ function fixReach(a, starts) {
         const w = 130, nx = side > 0 ? rc[0] + rc[2] + 30 : rc[0] - 30 - w, ny = rc[1] + drop;
         const nr = [Math.round(nx), Math.round(ny), w, 22];
         if (nx < 30 || nx + w > a.WW - 30 || ny + 22 > a.WH - 20) continue;
-        if (a.rects.some(q => nr[0] - 46 < q[0] + q[2] && nr[0] + nr[2] + 46 > q[0] && nr[1] - 46 < q[1] + q[3] && nr[1] + nr[3] + 46 > q[1])) continue;
+        if (a.rects.concat(a.keepOut).some(q => nr[0] - 46 < q[0] + q[2] && nr[0] + nr[2] + 46 > q[0] && nr[1] - 46 < q[1] + q[3] && nr[1] + nr[3] + 46 > q[1])) continue;
         a.rects.push(nr); placed++;
         break;
       }
@@ -101,9 +102,9 @@ function arenaSpots(a, r) {
   for (const rc of a.rects) {
     for (let sx = rc[0] + r + 4; sx <= rc[0] + rc[2] - r - 4; sx += 36) {
       const sy = rc[1] - r - 2;
-      if (sy > 20 && freeIn(a.rects, sx, sy, r)) out.push({ x: sx, y: sy, rc });
+      if (sy > 20 && freeIn(a.rects, sx, sy, r) && !spotOnSpikes(a, sx, sy, r)) out.push({ x: sx, y: sy, rc });
     }
-    if (rc[2] < 2 * r + 8) { const sx = rc[0] + rc[2] / 2, sy = rc[1] - r - 2; if (sy > 20 && freeIn(a.rects, sx, sy, r)) out.push({ x: sx, y: sy, rc }); }
+    if (rc[2] < 2 * r + 8) { const sx = rc[0] + rc[2] / 2, sy = rc[1] - r - 2; if (sy > 20 && freeIn(a.rects, sx, sy, r) && !spotOnSpikes(a, sx, sy, r)) out.push({ x: sx, y: sy, rc }); }
   }
   return (a._spots[key] = out);
 }
@@ -234,10 +235,10 @@ function segRect(x1, y1, x2, y2, rc, pad = 0) {
   }
   return true;
 }
-function losClear(x1, y1, x2, y2) { return !G.map.rects.some(rc => segRect(x1, y1, x2, y2, rc, 2)); }
-function groundBelow(x, y, maxd) { return G.map.rects.some(rc => x >= rc[0] - 4 && x <= rc[0] + rc[2] + 4 && rc[1] >= y - 4 && rc[1] - y < maxd); }
+function losClear(x1, y1, x2, y2) { return !solids().some(rc => segRect(x1, y1, x2, y2, rc, 2)); }
+function groundBelow(x, y, maxd) { return solids().some(rc => x >= rc[0] - 4 && x <= rc[0] + rc[2] + 4 && rc[1] >= y - 4 && rc[1] - y < maxd); }
 function freeIn(rects, x, y, r) { return !rects.some(rc => boxHit(x, y, r, rc)); }
-function freeSpot(x, y, r) { return freeIn(G.map.rects, x, y, r); }
+function freeSpot(x, y, r) { return freeIn(solids(), x, y, r); }
 
 // ---------------------------------------------------------------- particles & effects
 function part(o) { if (G.parts.length < 1800) G.parts.push(Object.assign({ x: 0, y: 0, vx: 0, vy: 0, life: 0.5, max: 0.5, size: 4, color: '#fff', type: 'dot', rot: 0, vr: 0, grav: 0, drag: 0.9 }, o)); }
@@ -401,11 +402,13 @@ function beginRound(mi, n) {
   G.mapIdx = mi; G.map = buildArena(mi, G.players.length); G.round = n;
   G.phase = 'countdown'; G.phaseT = 0; G.bullets = []; G.roundEnding = false; G.mapT = 0; G.wipeT = 0; G.camSnap = true;
   pressQ.jump = pressQ.block = pressQ.reload = pressQ.fire = 0; mouse.l = false;
+  resetWorld();
   G.wipeColor = G.map.bg[1]; G.banner = null; G.ko = 0; G.countdownSaid = -1; G.timeScale = 1; G.slowT = 0; G.zoomT = 0;
   G.players.forEach((p, i) => {
     p.st = computeStats(p.cards); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
     p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = 0; p.blockT = 0;
     p.poisonT = 0; p.slowT = 0; p.revives = p.st.revives; p.stunT = 0;
+    p.lastHurtBy = -1; p.standOn = null; p.flyFuel = undefined; p.flying = false; p.hazT = 0; p.ramT = 0; p.droneCd = 0.6;
     const [sx, sy] = G.map.spawn[i] || G.map.spawn[i % 2];
     p.x = sx; p.y = sy - p.st.size + 20; p.vx = 0; p.vy = 0; p.spawnT = 0;
     p.aim = sx < G.map.WW / 2 ? 0 : Math.PI; p.net = { x: p.x, y: p.y, vx: 0, vy: 0, t: performance.now(), b: 0, g: 1, rl: -1 };
@@ -423,6 +426,7 @@ function step(dt) {
     if (G.phaseT >= 2.25) { G.phase = 'fight'; G.phaseT = 0; sfx('count', 0); shake(6); }
   }
   const frozen = G.phase === 'pick' || G.phase === 'over' || G.phase === 'idle';
+  updateWorld(dt);
   for (const p of G.players) {
     if (p.ctrl === 'remote') { updateRemote(p, dt); continue; }
     if (!p.alive || p.gone || frozen) continue;
@@ -459,7 +463,8 @@ function updateLocal(p, inp, dt) {
       ring(p.x, p.y + r, 6, r + 16, '#ffffff', 0.3, 3); burst(p.x, p.y + r, 8, '#ffffff', 220, { angle: Math.PI / 2, arc: 0.8, type: 'spark' }); sfx('jump');
     }
   }
-  let g = GRAV * s.pgrav * (p.vy < 0 && !inp.jumpHeld ? 2 : 1);
+  updateWings(p, inp, dt);
+  let g = GRAV * s.pgrav * (p.vy < 0 && !inp.jumpHeld && !p.flying ? 2 : 1);
   p.vy = Math.min(p.vy + g * dt, 1500);
   if (p.wall !== 0 && p.vy > 250 && inp.mx === p.wall) { p.vy = 250; if (Math.random() < dt * 30) dust(p.x + p.wall * r, p.y + r * 0.5, 1); }
   moveAndCollide(p, dt);
@@ -468,6 +473,7 @@ function updateLocal(p, inp, dt) {
   if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) { p.ammo = s.ammo; p.readyFlash = 1; } }
   p.idleFire += dt;
   if (inp.reload && p.ammo < s.ammo && p.reloadT <= 0) p.reloadT = s.reload;
+  if (s.infinite) p.ammo = s.ammo;
   if (p.ammo < s.ammo && p.reloadT <= 0 && p.idleFire > 1.6) p.reloadT = s.reload;
   const canShoot = G.phase === 'fight';
   if (p.burstQ > 0) { p.burstT -= dt; if (p.burstT <= 0 && canShoot) { fireVolley(p); p.burstQ--; p.burstT = 0.07; } }
@@ -478,10 +484,13 @@ function updateLocal(p, inp, dt) {
   if (inp.fire && p.ctrl === 'human' && canShoot && p.ammo <= 0) sfx('click');
   if (p.fireBuf > 0 && canShoot && p.fireCd <= 0 && p.ammo > 0 && p.burstQ === 0) {
     p.fireBuf = 0; p.aimT = 0;
-    p.ammo--; p.fireCd = s.rate; p.idleFire = 0; p.reloadT = 0;
+    if (!s.infinite) p.ammo--;
+    p.fireCd = s.rate; p.idleFire = 0; p.reloadT = 0;
     fireVolley(p); p.burstQ = s.burst - 1; p.burstT = 0.07;
+    if (s.thunder) thunderCall(p);
     if (p.ammo <= 0) p.reloadT = s.reload;
   }
+  updateDrone(p, dt);
   // block
   if (inp.block && p.blockCd <= 0 && (G.phase === 'fight' || G.phase === 'countdown' || G.phase === 'roundEnd')) doBlock(p);
   if (p.prevBlockCd > 0 && p.blockCd <= 0) p.readyFlash = Math.max(p.readyFlash, 0.6);
@@ -496,24 +505,24 @@ function updateLocal(p, inp, dt) {
 function moveAndCollide(p, dt) {
   const r = p.st.size;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) * dt / (r * 0.5)));
-  const wasGround = p.grounded; p.grounded = false; p.wall = 0;
-  let landV = 0;
+  const wasGround = p.grounded; p.grounded = false; p.wall = 0; p.standOn = null;
+  let landV = 0; const S = solids();
   for (let k = 0; k < steps; k++) {
     p.x += p.vx * dt / steps;
-    for (const rc of G.map.rects) if (boxHit(p.x, p.y, r, rc)) {
+    for (const rc of S) if (boxHit(p.x, p.y, r, rc)) {
       if (Math.abs(p.vx) > 700) { shake(Math.abs(p.vx) / 220); burst(p.x + Math.sign(p.vx) * r, p.y, 10, '#ffffff', 300, { angle: p.vx > 0 ? Math.PI : 0, arc: 1, type: 'spark' }); }
       if (p.vx > 0) p.x = rc[0] - r; else if (p.vx < 0) p.x = rc[0] + rc[2] + r;
       else p.x = p.x < rc[0] + rc[2] / 2 ? rc[0] - r : rc[0] + rc[2] + r;
       p.vx = 0;
     }
     p.y += p.vy * dt / steps;
-    for (const rc of G.map.rects) if (boxHit(p.x, p.y, r, rc)) {
-      if (p.vy >= 0) { p.y = rc[1] - r; p.grounded = true; landV = Math.max(landV, p.vy); }
+    for (const rc of S) if (boxHit(p.x, p.y, r, rc)) {
+      if (p.vy >= 0) { p.y = rc[1] - r; p.grounded = true; p.standOn = rc; landV = Math.max(landV, p.vy); }
       else { p.y = rc[1] + rc[3] + r; if (p.vy < -500) p.sq = 0.8; }
       p.vy = 0;
     }
   }
-  for (const rc of G.map.rects) {
+  for (const rc of S) {
     if (p.y + r * 0.6 > rc[1] && p.y - r * 0.6 < rc[1] + rc[3]) {
       if (Math.abs(p.x + r - rc[0]) < 3) p.wall = 1;
       else if (Math.abs(p.x - r - (rc[0] + rc[2])) < 3) p.wall = -1;
@@ -539,7 +548,7 @@ function fireVolley(p) {
     list.push({
       id: p.i * 1e7 + (++G.bulletSeq), o: p.i, x: p.x + Math.cos(a) * (r + 10), y: p.y + Math.sin(a) * (r + 10),
       vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: s.bsize, d: s.dmg, bn: s.bounces, ex: s.explode, hm: s.homing,
-      gh: s.ghost, lf: s.life, ps: s.poison, sl: s.slow, kb: s.knock, sp: s.split, gv: s.bgrav, ls: s.lifesteal,
+      gh: s.ghost, lf: s.life, ps: s.poison, sl: s.slow, kb: s.knock, sp: s.split, gv: s.bgrav, ls: s.lifesteal, bh: s.hole,
     });
   }
   spawnBullets(list);
@@ -554,11 +563,11 @@ function spawnBullets(list) {
   }
   const b = list[0], p = G.players[b.o];
   if (p) {
-    p.gunKick = 1;
+    if (!b.dr) p.gunKick = 1;
     const a = Math.atan2(b.vy, b.vx), mx = b.x, my = b.y;
     burst(mx, my, 6 + list.length, [p.color, '#fff6c8', '#ffffff'], 380, { angle: a, arc: 0.45, type: 'spark', lmin: 0.08, lmax: 0.18 });
     part({ x: mx, y: my, type: 'flash', size: 16 + b.r * 2, color: '#fff6c8', life: 0.07, max: 0.07 });
-    if (p.ctrl === 'human') shake(1.5 + b.d / 40);
+    if (p.ctrl === 'human' && !b.dr) shake(1.5 + b.d / 40);
     sfx('shoot', b.r > 8);
   }
 }
@@ -584,7 +593,9 @@ function updateBullets(dt) {
       const px = b.x, py = b.y;
       b.x += b.vx * dt / n; b.y += b.vy * dt / n;
       if (!b.gh) {
-        for (const rc of G.map.rects) {
+        for (const f of G.flails || []) if ((b.x - f.bx) ** 2 + (b.y - f.by) ** 2 < (FLAIL_R + b.r) ** 2) { burst(b.x, b.y, 6, '#ffffff', 300, { type: 'spark', lmin: 0.08, lmax: 0.2 }); bulletDie(b, px, py, false); break; }
+        if (b.dead) break;
+        for (const rc of solids()) {
           if (!circleRect(b.x, b.y, b.r, rc)) continue;
           if (b.bn > 0) {
             const inX = px + b.r > rc[0] && px - b.r < rc[0] + rc[2];
@@ -615,6 +626,7 @@ const colorOf = i => (G.players[i] ? G.players[i].color : '#ffffff');
 function bulletDie(b, x, y, wall) {
   b.dead = true;
   burst(x, y, 7, [colorOf(b.o), '#ffffff'], 260, { type: 'spark', lmin: 0.1, lmax: 0.25 });
+  if (b.bh) spawnHole(x, y, b.o, b.bh);
   if (b.ex > 0) explosion(x, y, b.ex, b.d * 0.6, b.o, b.kb);
   if (wall && b.sp > 0) {
     const base = Math.atan2(-b.vy, -b.vx), kids = [];
@@ -641,7 +653,7 @@ function localBulletHit(p, b) {
     return;
   }
   const sp = Math.hypot(b.vx, b.vy) || 1;
-  const ev = { t: 'hit', id: b.id, v: p.i, o: b.o, d: Math.round(b.d * 10) / 10, x: Math.round(b.x), y: Math.round(b.y), ex: b.ex, ls: b.ls, kb: b.kb };
+  const ev = { t: 'hit', id: b.id, v: p.i, o: b.o, d: Math.round(b.d * 10) / 10, x: Math.round(b.x), y: Math.round(b.y), ex: b.ex, ls: b.ls, kb: b.kb, bh: b.bh || 0 };
   send(ev); applyHit(ev);
   hurtLocal(p, b.d, b.o, b.vx / sp * b.kb, b.vy / sp * b.kb * 0.6 - b.kb * 0.45, { poison: b.ps * b.d / 3, slow: b.sl });
 }
@@ -661,6 +673,7 @@ function applyHit(ev) {
   if (G.stats && o) { G.stats.dmg[ev.o] += ev.d; G.stats.hits[ev.o]++; }
   sfx('hit');
   if (ev.ex > 0) explosion(ev.x, ev.y, ev.ex, ev.d * 0.6, ev.o, ev.kb);
+  if (ev.bh) spawnHole(ev.x, ev.y, ev.o, ev.bh);
 }
 function applyBlock(ev) {
   const b = G.bullets.find(q => q.id === ev.id); if (b) b.dead = true;
@@ -690,6 +703,13 @@ function explosion(x, y, rad, dmg, owner, kb) {
 }
 function applyAoe(ev) {
   const o = G.players[ev.o];
+  if (ev.nv) {
+    part({ x: ev.x, y: ev.y, type: 'flash', size: ev.r * 1.4, color: '#fff3c4', life: 0.25, max: 0.25 });
+    for (let k = 0; k < 4; k++) ring(ev.x, ev.y, 10, ev.r * (0.6 + k * 0.17), ['#ffffff', '#ffd23f', '#ff9a2e', o ? o.color : '#fff'][k], 0.45 + k * 0.1, 12 - k * 2);
+    burst(ev.x, ev.y, 60, ['#ffffff', '#ffd23f', '#ff9a2e'], 1600, { type: 'spark', lmin: 0.2, lmax: 0.5 });
+    burst(ev.x, ev.y, 30, ['#ffd23f', '#ff6a2a'], 700, { type: 'fire', smin: 8, smax: 16, lmin: 0.3, lmax: 0.7, drag: 0.88 });
+    flash(0.5, '#fff3c4'); shake(16); sfx('nova');
+  }
   ring(ev.x, ev.y, 20, ev.r, o ? o.color : '#fff', 0.4, 10);
   ring(ev.x, ev.y, 10, ev.r * 0.7, '#ffffff', 0.3, 4);
   burst(ev.x, ev.y, 30, ['#ffffff', o ? o.color : '#fff'], 900, { type: 'spark', lmin: 0.15, lmax: 0.35 });
@@ -716,6 +736,10 @@ function doBlock(p) {
     p.vy = Math.min(p.vy, 0) * 0.3;
     blinkFx(ox, oy, p.x, p.y, p.color); sfx('blink');
   }
+  if (s.nova) {
+    p.hp = Math.min(s.maxhp, p.hp + 25);
+    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 320, d: 50 * s.nova, kb: 1450, nv: 1 }; send(ev); applyAoe(ev);
+  }
   if (s.shock) { const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 170, d: 30 * s.shock, kb: 950 }; send(ev); applyAoe(ev); }
 }
 function blinkFx(ox, oy, x, y, color) {
@@ -725,6 +749,7 @@ function blinkFx(ox, oy, x, y, color) {
 
 function hurtLocal(p, dmg, by, kx, ky, o) {
   if (!p.alive || dmg <= 0 || (G.phase !== 'fight' && G.phase !== 'roundEnd')) return;
+  if (p.st.armor) { dmg *= 1 - p.st.armor; kx *= 0.55; ky *= 0.55; }
   p.hp -= dmg; p.vx += kx; p.vy += ky; p.stunT = 0.1 + Math.min(0.35, Math.hypot(kx, ky) / 2500);
   p.lastHurtBy = by; p.hitFlash = 1;
   if (p.ctrl === 'human') { G.hurtVig = Math.min(1, G.hurtVig + 0.4 + dmg / 80); sfx('hurt'); }
@@ -803,7 +828,7 @@ function netTick(now) {
   if (!G.pingAt || now - G.pingAt > 2000) { G.pingAt = now; send({ t: 'ping', ts: now }); }
 }
 // messages the host passes on from one guest to the others
-const RELAY = new Set(['st', 'shot', 'hit', 'blk', 'aoe', 'die', 'rev', 'hov']);
+const RELAY = new Set(['st', 'shot', 'hit', 'blk', 'aoe', 'die', 'rev', 'hov', 'crm', 'bolt']);
 const FLOW = ['match', 'round', 'score', 'pick', 'grant', 'over', 'left'];
 function onNetMessage(m, from = 0) {
   if (!m || !m.t) return;
@@ -816,6 +841,8 @@ function onNetMessage(m, from = 0) {
     case 'aoe': applyAoe(m); break;
     case 'die': applyDie(m); break;
     case 'rev': applyRevive(m); break;
+    case 'crm': applyCrumble(m); break;
+    case 'bolt': if (G.phase === 'fight') applyBolt(m); break;
     case 'ping': if (isHost()) Net.sendTo(from, { t: 'pong', ts: m.ts }); else send({ t: 'pong', ts: m.ts }); break;
     case 'pong': {
       const rtt = Math.round(performance.now() - m.ts);
@@ -889,6 +916,16 @@ function botInput(p, dt) {
     else if (p.grounded && B.hopT <= 0 && Math.random() < L.block * 0.4) { inp.jumpPress = true; B.hopT = 0.5; }
   }
   if (B.decided.size > 200) B.decided.clear();
+  // hazards: hop over spikes ahead, back away from a flail that is swinging close
+  for (const sp of G.spikes || []) {
+    if (sp.dir > 0 || !p.grounded || !inp.mx) continue;
+    const ahead = p.x + inp.mx * (r + 50);
+    if (Math.abs(sp.y - (p.y + r)) < 30 && ahead > sp.x - 10 && ahead < sp.x + sp.w + 10) inp.jumpPress = true;
+  }
+  for (const f of G.flails || []) {
+    const d = Math.hypot(f.bx - p.x, f.by - p.y);
+    if (d < 150 + r) { inp.mx = Math.sign(p.x - f.bx) || 1; if (L.block > 0.3 && d < 70 + r && p.blockCd <= 0) inp.block = true; }
+  }
   return inp;
 }
 
@@ -984,10 +1021,13 @@ function render(dt) {
   // dots grid
   ctx.fillStyle = 'rgba(255,255,255,0.05)';
   for (let x = 40; x < m.WW; x += 80) for (let y = 40; y < m.WH; y += 80) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  drawWorldBack();
   drawBlocks();
+  drawWorldFront();
   drawBullets();
   for (const p of G.players) if (p.alive && p.aiming && G.phase !== 'pick') drawAimGuide(p);
   for (const p of G.players) if (p.alive) drawPlayer(p, dt);
+  drawPowers();
   drawParts(dt);
   drawTexts(dt);
   ctx.restore();
@@ -1071,7 +1111,7 @@ function predictPath(p, a, maxLen) {
     if (!s.homing) vy += s.bgrav * dt;
     const px = x, py = y; x += vx * dt; y += vy * dt; t += dt; len += Math.hypot(x - px, y - py);
     if (!s.ghost) {
-      const rc = G.map.rects.find(q => circleRect(x, y, s.bsize, q));
+      const rc = solids().find(q => circleRect(x, y, s.bsize, q));
       if (rc) {
         if (bn > 0) {
           const inX = px + s.bsize > rc[0] && px - s.bsize < rc[0] + rc[2];
@@ -1254,6 +1294,7 @@ function drawPlayer(p, dt) {
   } else if (Math.abs(p.hpAcc) < 1 && p.hpAccT > 1) p.hpAcc = 0;
 
   ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sp, sp);
+  drawPerksBehind(p);
   // slow aura
   if (p.slowT > 0) { ctx.strokeStyle = 'rgba(190,240,255,0.7)'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(0, 0, r + 6, G.time * 2, G.time * 2 + TAU); ctx.stroke(); ctx.setLineDash([]); }
   // gun (behind body when aiming up-ish is fine)
@@ -1266,6 +1307,7 @@ function drawPlayer(p, dt) {
   ctx.restore();
   const blink = p.blinkAnim > 0;
   drawBlob(ctx, 0, 0, r, p.color, p.hat, p.aim, G.time, { sqx, sqy, flash: p.hitFlash, hurt: p.hitFlash, blink, angry: p.gunKick > 0.3 || p.blockT > 0 });
+  drawPerksFront(p);
   // shield
   if (p.blockT > 0 || p.blockFlash > 0) {
     const a = Math.max(p.blockT > 0 ? 1 : 0, p.blockFlash);
@@ -1292,6 +1334,8 @@ function drawPlayer(p, dt) {
     const f = 1 - p.reloadT / s.reload;
     ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, ay - 2, 6, 0, TAU); ctx.stroke();
     ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, ay - 2, 6, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
+  } else if (s.infinite) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; outlined('∞', p.x, ay - 1, 15, '#ffe9a8', 'rgba(20,10,30,0.9)', 3);
   } else {
     const n = s.ammo, gap = Math.min(9, 60 / n);
     for (let k = 0; k < n; k++) {
@@ -1323,6 +1367,8 @@ function drawParts(dt) {
       case 'bubble': ctx.strokeStyle = q.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size, 0, TAU); ctx.stroke(); break;
       case 'plus': ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - 1.5, q.size, 3); ctx.fillRect(q.x - 1.5, q.y - q.size / 2, 3, q.size); break;
       case 'ghost': ctx.globalAlpha = t * 0.4; ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size, 0, TAU); ctx.fill(); break;
+      case 'plank': ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.color; rrect(-q.size / 2, -5, q.size, 10, 3); ctx.fill(); ctx.fillStyle = 'rgba(60,30,10,0.5)'; ctx.fillRect(-q.size / 2 + 3, -1, q.size - 6, 2); ctx.restore(); break;
+      case 'feather': ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.color; ctx.beginPath(); ctx.ellipse(0, 0, q.size, q.size * 0.35, 0, 0, TAU); ctx.fill(); ctx.restore(); break;
       case 'confetti': ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.scale(1, Math.cos(q.rot * 2)); ctx.fillStyle = q.color; ctx.fillRect(-q.size / 2, -q.size / 4, q.size, q.size / 2); ctx.restore(); break;
     }
   }
@@ -1471,7 +1517,7 @@ function startBackgroundTicker() {
 function startGame(mode, opts = {}) {
   G.mode = mode; G.tasks = []; G.bullets = []; G.parts = []; G.texts = []; G.banner = null; G.ko = 0;
   G.role = opts.role || null; G.myId = opts.myId || 0; G.botLevel = opts.botLevel !== undefined ? opts.botLevel : 1;
-  G.players = []; G.phase = 'idle'; G.map = buildArena(0, Math.max(2, (opts.players || []).length)); G.camSnap = true;
+  G.players = []; G.phase = 'idle'; G.map = buildArena(0, Math.max(2, (opts.players || []).length)); G.camSnap = true; resetWorld();
   if (isHost()) hostStartMatch(opts.players);
 }
 
@@ -1479,7 +1525,7 @@ function boot() {
   canvas = document.getElementById('game'); ctx = canvas.getContext('2d');
   setupInput(); resize(); addEventListener('resize', resize);
   Net.onMessage = onNetMessage;
-  G.map = buildArena(0, 2);
+  G.map = buildArena(0, 2); resetWorld();
   UI.init();
   requestAnimationFrame(frame);
   startBackgroundTicker();

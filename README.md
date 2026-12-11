@@ -56,6 +56,22 @@ in view.
 | M | mute |
 | Esc | leave the match |
 
+**Living arenas.** Every map has something out to get you: moving platforms you can ride, wooden
+boards that crack and fall a moment after you step on them (they grow back), spike strips, and
+spiked flails that swing or spin on a chain. Hazards hurt everyone, so knock people into them.
+
+**Legendary cards.** About one hand in eight holds a Legendary card, with no downside:
+
+| Card | Power |
+|---|---|
+| 🌩️ Thunder God | every shot calls lightning onto the nearest enemy |
+| 🕳️ Singularity | bullets open black holes that suck people in |
+| 🪽 Seraph Wings | hold jump in the air to fly |
+| 🛡️ Juggernaut | take 45% less damage; running into people hurts them |
+| 🛸 War Drone | a drone circles you and shoots on its own |
+| ♾️ Infinity Gun | infinite ammo, much faster fire |
+| ☀️ Supernova | blocking sets off a huge nova and heals you |
+
 Gamepads work too. Winning earns XP, and levelling up unlocks hats.
 
 Online play uses WebRTC through [PeerJS](https://peerjs.com) (MIT, bundled in `scrappers/`) and its
