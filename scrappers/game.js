@@ -2,7 +2,7 @@
 // SCRAPPERS — core engine: physics, combat, effects, rendering, round flow and the bot.
 // Network model: each browser simulates its own player and decides whether a bullet hit it
 // ("favor the victim"), then tells the other side. The host runs the round flow and card deals.
-const W = 1280, H = 720, STEP = 1 / 120, GRAV = 2300, WIN_ROUNDS = 5;
+const W = 1280, H = 720, STEP = 1 / 120, GRAV = 2300, WIN_ROUNDS = 10;
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = n => Math.floor(Math.random() * n);
@@ -1405,16 +1405,27 @@ function drawHUD(dt) {
       ctx.globalAlpha = p.gone ? 0.3 : 1;
       ctx.textAlign = 'center';
       outlined(p.name + (G.mode !== 'bot' && i === G.me && p.ctrl === 'human' ? ' (you)' : ''), x0, 36, N > 2 ? 19 : 22, p.color);
-      for (let k = 0; k < WIN_ROUNDS; k++) {
-        const cx = x0 + (k - (WIN_ROUNDS - 1) / 2) * 28, cy = 66, filled = k < G.scores[i];
-        const at = G.pipAnim[i] && G.pipAnim[i][k], age = at ? (now - at) / 1000 : 9;
-        const sc = filled ? (age < 0.5 ? 1 + 0.8 * Math.sin(age / 0.5 * Math.PI) * (1 - age / 0.5) + easeOutBack(Math.min(1, age / 0.3)) - 1 : 1) : 1;
-        ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-8, -8, 16, 16);
-        if (filled) { ctx.fillStyle = p.color; ctx.fillRect(-7, -7, 14, 14); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-7, -7, 14, 4); }
-        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.strokeRect(-8, -8, 16, 16);
+      // 10 round wins to take the match: five diamonds, and each win fills half of one
+      const DIA = WIN_ROUNDS / 2, R = 11;
+      for (let k = 0; k < DIA; k++) {
+        const cx = x0 + (k - (DIA - 1) / 2) * 30, cy = 66;
+        const halves = [2 * k < G.scores[i], 2 * k + 1 < G.scores[i]];
+        const ages = [0, 1].map(h => { const at = G.pipAnim[i] && G.pipAnim[i][2 * k + h]; return at ? (now - at) / 1000 : 9; });
+        const age = Math.min(halves[0] ? ages[0] : 9, halves[1] ? ages[1] : 9);
+        const sc = age < 0.5 ? 1 + 0.8 * Math.sin(age / 0.5 * Math.PI) * (1 - age / 0.5) + easeOutBack(Math.min(1, age / 0.3)) - 1 : 1;
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+        const dia = () => { ctx.beginPath(); ctx.moveTo(0, -R); ctx.lineTo(R, 0); ctx.lineTo(0, R); ctx.lineTo(-R, 0); ctx.closePath(); };
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; dia(); ctx.fill();
+        for (const h of [0, 1]) {
+          if (!halves[h]) continue;
+          const sx = h ? 1 : -1; // left half, then right half
+          ctx.fillStyle = p.color; ctx.beginPath(); ctx.moveTo(0, -R + 1); ctx.lineTo(sx * (R - 1), 0); ctx.lineTo(0, R - 1); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(0, -R + 1); ctx.lineTo(sx * (R - 1) * 0.55, -R * 0.45); ctx.lineTo(0, -R * 0.1); ctx.closePath(); ctx.fill();
+        }
+        if (halves[0] && !halves[1]) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -R); ctx.lineTo(0, R); ctx.stroke(); }
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2; dia(); ctx.stroke();
         ctx.restore();
-        if (filled && age < 0.6) { ctx.globalAlpha = 1 - age / 0.6; ctx.strokeStyle = p.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 10 + age * 80, 0, TAU); ctx.stroke(); ctx.globalAlpha = p.gone ? 0.3 : 1; }
+        if (age < 0.6) { ctx.globalAlpha = (1 - age / 0.6) * (p.gone ? 0.3 : 1); ctx.strokeStyle = p.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 12 + age * 80, 0, TAU); ctx.stroke(); ctx.globalAlpha = p.gone ? 0.3 : 1; }
       }
       const n = p.cards.length, size = Math.min(30, Math.max(14, (seg - 30) / Math.max(1, n) - 4)), gap = size + 4;
       p.cards.forEach((c, k) => {

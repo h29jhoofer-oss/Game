@@ -31,7 +31,7 @@ Some words only work in the right place, or at the right hour. Read the codex.
 
 A fast 2–4 player shooter where **losing a round makes you stronger**. The last one standing wins the
 round, and everyone else picks one of five upgrade cards: bouncy bullets, explosions, shields that
-reflect, revives and more. Cards stack, builds get ridiculous, and the first player to win 5 rounds
+reflect, revives and more. Cards stack, builds get ridiculous, and the first player to win 10 rounds
 takes the match. The arenas grow with the number of players, and the camera zooms to keep everyone
 in view.
 
