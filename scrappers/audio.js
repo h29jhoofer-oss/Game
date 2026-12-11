@@ -66,6 +66,14 @@ const SFX = (() => {
     revive() { [400, 600, 800, 1200].forEach((f, i) => tone('sine', f, f * 1.5, 0.25, 0.15, i * 0.05)); },
     shock() { tone('sine', 200, 40, 0.4, 0.5); noise(0.3, 0.4, 800, 1, 'lowpass', 0, 100); },
     blink() { tone('sine', 1800, 300, 0.15, 0.15); },
+    spike() { tone('sawtooth', 900, 200, 0.12, 0.16); noise(0.08, 0.25, 5000, 2, 'highpass'); },
+    crack() { noise(0.12, 0.25, 900, 3, 'bandpass'); tone('square', 160, 120, 0.06, 0.08, 0.05); },
+    crumble() { noise(0.35, 0.35, 600, 1, 'lowpass', 0, 120); tone('triangle', 140, 60, 0.25, 0.2); },
+    thunder() { noise(0.7, 0.6, 3000, 0.6, 'lowpass', 0, 60); tone('sawtooth', 90, 30, 0.5, 0.35); noise(0.06, 0.5, 8000, 1, 'highpass'); },
+    hole() { tone('sine', 220, 40, 0.6, 0.3); tone('sawtooth', 110, 30, 0.6, 0.08); },
+    ram() { tone('square', 140, 50, 0.2, 0.3); noise(0.15, 0.4, 1800, 1); },
+    nova() { [300, 450, 600, 900].forEach((f, i) => tone('sine', f, f * 2, 0.5, 0.14, i * 0.03)); noise(0.6, 0.4, 2500, 0.7, 'lowpass', 0, 200); },
+    legendary() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone('triangle', f, f, 0.35, 0.13, i * 0.07)); noise(1, 0.12, 9000, 1, 'highpass', 0.2); },
   };
   return api;
 })();

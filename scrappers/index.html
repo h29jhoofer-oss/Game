@@ -108,6 +108,19 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .card.r2 .shine { animation: shine 2.6s ease-in-out infinite; }
 .card.r2 .face { box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 34px rgba(255,200,69,.45); }
 @keyframes shine { 0%,60% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+/* legendary: rainbow frame, starfield, glow, and a flare when it lands */
+.card.r3 .face { background: radial-gradient(circle at 20% 15%, rgba(255,255,255,.5) 0 1px, transparent 2px), radial-gradient(circle at 75% 30%, rgba(255,255,255,.45) 0 1px, transparent 2px), radial-gradient(circle at 40% 70%, rgba(255,255,255,.4) 0 1px, transparent 2px), radial-gradient(circle at 85% 80%, rgba(255,255,255,.4) 0 1px, transparent 2px), linear-gradient(170deg, #3b1d5e, #160f2e 70%); animation: legendFrame 2.4s linear infinite; }
+.card.r3 .rar { animation: legendText 2.4s linear infinite; text-shadow: 0 0 10px currentColor; }
+.card.r3 .shine { animation: shine 1.8s ease-in-out infinite; background: linear-gradient(105deg, transparent 40%, rgba(255,240,255,.45) 50%, transparent 60%); }
+.card.r3 .ic { animation: legendIcon 2.2s ease-in-out infinite; }
+.card.r3::before { content: ''; position: absolute; inset: -16px; border-radius: 30px; background: conic-gradient(from var(--la, 0deg), #ff5cf0, #ffd23f, #4fe0c0, #5ca8ff, #ff5cf0); filter: blur(18px); opacity: .7; z-index: -1; animation: legendSpin 3s linear infinite; }
+.card.r3.dealt:not(.peek)::after { content: ''; position: absolute; inset: -40px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,92,240,.5) 40%, transparent 70%); pointer-events: none; animation: legendFlare .9s ease-out forwards; }
+@property --la { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes legendSpin { to { --la: 360deg; } }
+@keyframes legendFrame { 0% { border-color: #ff5cf0; box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 40px #ff5cf0; } 25% { border-color: #ffd23f; box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 40px #ffd23f; } 50% { border-color: #4fe0c0; box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 40px #4fe0c0; } 75% { border-color: #5ca8ff; box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 40px #5ca8ff; } 100% { border-color: #ff5cf0; box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 40px #ff5cf0; } }
+@keyframes legendText { 0% { color: #ff5cf0; } 25% { color: #ffd23f; } 50% { color: #4fe0c0; } 75% { color: #5ca8ff; } 100% { color: #ff5cf0; } }
+@keyframes legendIcon { 0%,100% { transform: scale(1) rotate(-4deg); filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 0 12px #fff); } 50% { transform: scale(1.12) rotate(4deg); filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 0 22px #ff5cf0); } }
+@keyframes legendFlare { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.6); } }
 .card.live { cursor: pointer; }
 .card.live:hover .tilt, .card.peek .tilt { transform: translateY(-22px) scale(1.07) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)); }
 .card.live:hover .ic, .card.peek .ic { transform: scale(1.25) rotate(-8deg); }
@@ -240,6 +253,7 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 <script src="cards.js"></script>
 <script src="net.js"></script>
 <script src="game.js"></script>
+<script src="world.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
