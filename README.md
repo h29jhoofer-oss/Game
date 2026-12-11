@@ -75,7 +75,11 @@ spiked flails that swing or spin on a chain. Hazards hurt everyone, so knock peo
 Gamepads work too. Winning earns XP, and levelling up unlocks hats.
 
 Online play uses WebRTC through [PeerJS](https://peerjs.com) (MIT, bundled in `scrappers/`) and its
-free public matchmaking server. Some school or office networks block peer-to-peer connections. If a
-friend can't connect, try a different network.
+free public matchmaking server. Some school or office networks block that. When the direct link
+can't be made, the game switches by itself to a backup relay: messages go through free public MQTT
+brokers over secure WebSockets (`scrappers/relay.js`). Over the relay the game is a little less
+smooth, and since the brokers are public, nothing private should be sent through it. If even the
+relay is blocked, a phone hotspot usually works. Add `?net=relay` to the link to skip the direct
+attempt.
 
 Tests: `node tests/scrappers.js` (needs Playwright).

@@ -222,6 +222,7 @@ const UI = (() => {
     };
     Net.onClose = reason => { if (screen === 'menu') return; toast(reason || 'The host left', 3500); toMenu(); };
     Net.onError = msg => { lobby('Could not connect', '', { err: msg }); };
+    Net.onStatus = t => { if (screen === 'lobby' && !Net.connected) $('lobbyText').textContent = t; };
     // host: guests coming and going
     Net.onPeerJoin = () => {};
     Net.onPeerLeave = id => {
