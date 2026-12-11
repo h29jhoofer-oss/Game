@@ -2,9 +2,12 @@
 // room code from the link. Every guest connects to the host, and the host passes messages on
 // between guests. Uses WebRTC through PeerJS (its free public signaling server), so no game
 // server is needed and the game can live on GitHub Pages.
+// Backup: if the direct link can't be made (blocked server, blocked WebRTC), messages go through
+// public MQTT brokers over secure WebSockets instead (relay.js). The host listens both ways.
 //   ?net=local          -> BroadcastChannel between tabs of the same browser (for testing)
 //   ?lag=80             -> add 80 ms to every incoming message (for testing)
 //   ?ph=host&pp=port&ppath=/&psecure=0 -> use another PeerJS server
+//   ?net=relay          -> skip the direct link and use only the backup relay
 //
 // Peers are numbered: the host is 0, guests get 1, 2, 3... in the order they join.
 //   Net.send(m)          host: to every guest; guest: to the host
@@ -15,14 +18,19 @@
 const Net = (() => {
   const q = new URLSearchParams(location.search);
   const LOCAL = q.get('net') === 'local';
+  const RELAY_ONLY = q.get('net') === 'relay';
   const LAG = +q.get('lag') || 0;
   const PREFIX = 'scrappers-v2-';
   const api = {
-    role: null, code: null, connected: false, myId: 0,
+    role: null, code: null, connected: false, myId: 0, viaRelay: false,
     accepting: () => true,
-    onMessage: null, onOpen: null, onClose: null, onError: null, onReady: null, onPeerJoin: null, onPeerLeave: null,
+    onMessage: null, onOpen: null, onClose: null, onError: null, onReady: null, onPeerJoin: null, onPeerLeave: null, onStatus: null,
   };
   let peer = null, bc = null, helloTimer = null, watchdog = null, closed = false, nextId = 1;
+  let buses = [], timers = [], readySent = false;
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const topic = (code, who) => 'scrappers/v2/' + code + '/' + who;
+  const status = t => api.onStatus && api.onStatus(t);
   const links = new Map(); // id -> { send(m), close(), last, key }
   let hostLink = null;     // guest side
 
@@ -85,48 +93,70 @@ const Net = (() => {
   };
   api.peerCount = () => links.size;
 
+  // host side of a message bus (tab channel or relay broker): guests say hello with a random key
+  function hostBus(post, relay) {
+    const byKey = new Map();
+    return m => {
+      if (!m || m.to !== 'h') return;
+      if (m.hello) {
+        if (byKey.has(m.from)) return;
+        for (const l of links.values()) if (l.key === m.from) return; // already joined another way
+        const key = m.from;
+        const link = { send: d => post(key, { from: 'h', to: key, d }), close: () => post(key, { from: 'h', to: key, bye: true }), key, relay };
+        const id = addPeer(link); if (id) { byKey.set(key, id); if (relay) api.viaRelay = true; }
+        return;
+      }
+      const id = byKey.get(m.from); if (!id) return;
+      if (m.bye) { byKey.delete(m.from); dropPeer(id); return; }
+      const l = links.get(id); if (l) { l.last = performance.now(); deliver(m.d, id); }
+    };
+  }
+  function ready(code) { if (readySent || closed) return; readySent = true; api.onReady && api.onReady(code); }
+  function hostRelay(code) {
+    for (const b of Relay.BROKERS) {
+      const bus = Relay.open(b.url, b);
+      const onm = hostBus((key, m) => bus.pub(topic(code, key), m), true);
+      bus.sub(topic(code, 'h'));
+      bus.onmsg = (t, m) => onm(m);
+      bus.onopen = () => ready(code);
+      buses.push(bus);
+    }
+  }
+
   api.host = (code) => {
-    api.close(); closed = false; nextId = 1;
-    api.role = 'host'; api.code = code; api.myId = 0; api.connected = true;
+    api.close(); closed = false; nextId = 1; readySent = false;
+    api.role = 'host'; api.code = code; api.myId = 0; api.connected = true; api.viaRelay = false;
     startWatchdog();
     if (LOCAL) {
       bc = new BroadcastChannel(PREFIX + code);
-      const byKey = new Map();
-      bc.onmessage = e => {
-        const m = e.data; if (!m || m.to !== 'h') return;
-        if (m.hello) {
-          if (byKey.has(m.from)) return;
-          const key = m.from;
-          const link = { send: d => bc && bc.postMessage({ from: 'h', to: key, d }), close: () => bc && bc.postMessage({ from: 'h', to: key, bye: true }), key };
-          const id = addPeer(link); if (id) byKey.set(key, id);
-          return;
-        }
-        const id = byKey.get(m.from); if (!id) return;
-        if (m.bye) { byKey.delete(m.from); dropPeer(id); return; }
-        const l = links.get(id); if (l) { l.last = performance.now(); deliver(m.d, id); }
-      };
-      setTimeout(() => api.onReady && api.onReady(code), 50);
+      const onm = hostBus((key, m) => bc && bc.postMessage(m), false);
+      bc.onmessage = e => onm(e.data);
+      setTimeout(() => ready(code), 50);
       return;
     }
-    if (typeof Peer === 'undefined') return fail('Network library failed to load. Check your connection.');
+    if (typeof Relay !== 'undefined') hostRelay(code);
+    later(12000, () => { if (!readySent) fail('Could not open a room: the matchmaking server and the backup relays are all unreachable from this network. Try a phone hotspot or another network.'); });
+    if (RELAY_ONLY) return;
+    if (typeof Peer === 'undefined') return;
     peer = new Peer(PREFIX + code, peerOpts());
-    peer.on('open', () => api.onReady && api.onReady(code));
+    let opened = false;
+    peer.on('open', () => { opened = true; ready(code); });
     peer.on('connection', c => {
       let id = 0;
-      c.on('open', () => { id = addPeer({ send: d => { if (c.open) c.send(d); }, close: () => c.close() }) || 0; });
-      c.on('data', d => { const l = links.get(id); if (!l) return; l.last = performance.now(); deliver(d, id); });
+      c.on('data', d => {
+        // the guest introduces itself with its key, so a guest who also tried the relay is not let in twice
+        if (!id && d && d.t === '__hi') { if ([...links.values()].some(l => l.key === d.key)) { c.close(); return; } id = addPeer({ send: x => { if (c.open) c.send(x); }, close: () => c.close(), key: d.key }) || 0; return; }
+        const l = links.get(id); if (!l) return; l.last = performance.now(); deliver(d, id);
+      });
       c.on('close', () => { if (id) dropPeer(id); });
       c.on('error', () => { if (id) dropPeer(id); });
       c.on('iceStateChanged', s => { if ((s === 'failed' || s === 'closed') && id) dropPeer(id); });
     });
-    peer.on('disconnected', () => { if (!closed && peer && !peer.destroyed) try { peer.reconnect(); } catch (e) {} });
+    peer.on('disconnected', () => { if (opened && !closed && peer && !peer.destroyed) try { peer.reconnect(); } catch (e) {} });
     peer.on('error', e => {
       if (e.type === 'unavailable-id') { api.host(api.makeCode()); return; }
-      if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
-        if (!links.size) fail('Could not reach the matchmaking server. Check your internet and try again.');
-        return;
-      }
-      if (!links.size && e.type !== 'peer-unavailable') fail('Network error: ' + e.type);
+      // anything else: the backup relay still takes guests, so only give up if it is down too
+    
     });
   };
 
@@ -147,21 +177,59 @@ const Net = (() => {
       setTimeout(() => { if (!api.connected && !closed) fail('Room not found. Ask your friend for a fresh link.'); }, 8000);
       return;
     }
-    if (typeof Peer === 'undefined') return fail('Network library failed to load. Check your connection.');
+    const key = Math.random().toString(36).slice(2);
+    let relayStarted = false, notFound = false;
+    // plan B: the relay. Say hello on every broker that answers; use the one the host answers on.
+    const startRelay = () => {
+      if (relayStarted || api.connected || closed || typeof Relay === 'undefined') return;
+      relayStarted = true;
+      status('Direct connection blocked — trying the backup relay…');
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; hostLink = null; }
+      for (const b of Relay.BROKERS) {
+        const bus = Relay.open(b.url, b);
+        bus.sub(topic(code, key));
+        bus.onmsg = (t, m) => {
+          if (!m || m.from !== 'h' || m.to !== key) return;
+          if (!api.connected && m.d && m.d.t === '__welcome') {
+            hostLink = { send: d => bus.pub(topic(code, 'h'), { from: key, to: 'h', d }), close: () => bus.pub(topic(code, 'h'), { from: key, to: 'h', bye: true }), last: performance.now(), bus };
+            api.viaRelay = true;
+            for (const o of buses) if (o !== bus) o.close();
+            buses = [bus];
+          }
+          if (!hostLink || hostLink.bus !== bus) { if (m.d && m.d.t === '__full') guestGot(m.d); return; }
+          if (m.bye) { lost(); return; }
+          if (m.d) guestGot(m.d);
+        };
+        bus.onclose = () => { if (hostLink && hostLink.bus === bus) lost('Lost the relay connection'); };
+        buses.push(bus);
+      }
+      const hello = () => { if (api.connected || closed) return; for (const bus of buses) bus.pub(topic(code, 'h'), { from: key, to: 'h', hello: true }); };
+      hello(); helloTimer = setInterval(hello, 600);
+      later(14000, () => {
+        if (api.connected || closed) return;
+        if (!buses.some(b => b.ready)) fail('Could not connect: this network blocks both direct connections and the backup relays. Try a phone hotspot or another network.');
+        else fail(notFound ? 'Room not found. The host may have closed it — ask for a fresh link.' : 'Room not found, or the host is on a network that blocks games. Ask for a fresh link and try again.');
+      });
+    };
+    if (RELAY_ONLY || typeof Peer === 'undefined') { startRelay(); return; }
+    status('Connecting to your friend…');
     peer = new Peer(peerOpts());
     peer.on('open', () => {
       const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
       hostLink = { send: d => { if (c.open) c.send(d); }, close: () => c.close(), last: performance.now() };
+      c.on('open', () => c.send({ t: '__hi', key }));
       c.on('data', d => guestGot(d));
-      c.on('close', () => lost());
-      c.on('error', () => lost('Connection error'));
-      c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') lost('Connection lost'); });
+      c.on('close', () => { if (api.connected) lost(); else startRelay(); });
+      c.on('error', () => { if (api.connected) lost('Connection error'); else startRelay(); });
+      c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') { if (api.connected) lost('Connection lost'); else startRelay(); } });
     });
     peer.on('error', e => {
-      if (e.type === 'peer-unavailable') fail('Room not found. The host may have closed it — ask for a fresh link.');
-      else if (!api.connected) fail('Could not connect (' + e.type + '). Try again, or try another network.');
+      if (api.connected) return;
+      if (e.type === 'peer-unavailable') notFound = true; // the host may still be reachable over the relay
+      startRelay();
     });
-    setTimeout(() => { if (!api.connected && !closed) fail('Connection is taking too long. Some school or work networks block peer-to-peer games — try another network.'); }, 20000);
+    // direct links normally open in a second or two; after 6 s, assume something is blocking them
+    later(6000, startRelay);
   };
 
   api.send = (m) => {
@@ -177,6 +245,7 @@ const Net = (() => {
   api.close = () => {
     closed = true;
     clearInterval(watchdog); clearInterval(helloTimer);
+    timers.forEach(clearTimeout); timers = [];
     try {
       if (api.role === 'host') { for (const l of links.values()) l.close(); if (bc) bc.postMessage({ from: 'h', to: '*', bye: true }); }
       else if (hostLink) hostLink.close();
@@ -184,7 +253,9 @@ const Net = (() => {
     links.clear(); hostLink = null;
     try { if (bc) bc.close(); } catch (e) {}
     try { if (peer) peer.destroy(); } catch (e) {}
-    bc = null; peer = null; api.connected = false;
+    setTimeout(((bs) => () => bs.forEach(b => b.close()))(buses), 300); // let the goodbye go out first
+    buses = [];
+    bc = null; peer = null; api.connected = false; api.viaRelay = false;
   };
   window.addEventListener('beforeunload', () => api.close());
   return api;

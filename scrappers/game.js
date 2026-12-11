@@ -820,7 +820,8 @@ function updateRemote(p, dt) {
 function netTick(now) {
   if (G.mode !== 'online' || !Net.connected) return;
   const locals = G.players.filter(p => (p.ctrl === 'human' || p.ctrl === 'bot') && !p.gone);
-  if (now - G.lastSend < (locals.length > 1 ? 28 : 15)) return;
+  // the backup relay goes through a public server, so send position updates less often over it
+  if (now - G.lastSend < (Net.viaRelay ? 45 : locals.length > 1 ? 28 : 15)) return;
   G.lastSend = now;
   const r1 = v => Math.round(v * 10) / 10;
   for (const p of locals)
