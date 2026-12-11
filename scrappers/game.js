@@ -299,11 +299,21 @@ function checkRoundEnd() {
       } else if (w < 0) hostStartRound();
       else {
         const hands = {};
-        for (const p of activePlayers()) if (p.i !== w) hands[p.i] = dealCards(5);
+        for (const p of activePlayers()) if (p.i !== w) hands[p.i] = isBirdDog(p) ? birdDogHand() : dealCards(5);
         dispatch({ t: 'pick', hands });
       }
     });
   });
+}
+// Cheat: a player named "Bird Dog" (any capitals) always finds a Legendary in their hand.
+// The host deals the cards, so it works online too.
+const isBirdDog = p => (p.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === 'bird dog';
+function birdDogHand() {
+  const hand = dealCards(5);
+  if (hand.some(id => CARD_BY_ID[id].rar === 3)) return hand;
+  const legends = CARDS.filter(c => c.rar === 3).map(c => c.id);
+  hand[randi(hand.length)] = legends[randi(legends.length)];
+  return hand;
 }
 function hostGrant(who, id) {
   if (G.phase !== 'pick' || !G.pending || !G.pending.has(who) || !(G.hands[who] || []).includes(id)) return;
@@ -1405,7 +1415,7 @@ function drawHUD(dt) {
       const x0 = seg * (i + 0.5);
       ctx.globalAlpha = p.gone ? 0.3 : 1;
       ctx.textAlign = 'center';
-      outlined(p.name + (G.mode !== 'bot' && i === G.me && p.ctrl === 'human' ? ' (you)' : ''), x0, 36, N > 2 ? 19 : 22, p.color);
+      outlined(p.name + (isBirdDog(p) ? ' 🌟' : '') + (G.mode !== 'bot' && i === G.me && p.ctrl === 'human' ? ' (you)' : ''), x0, 36, N > 2 ? 19 : 22, p.color);
       // 10 round wins to take the match: five diamonds, and each win fills half of one
       const DIA = WIN_ROUNDS / 2, R = 11;
       for (let k = 0; k < DIA; k++) {
