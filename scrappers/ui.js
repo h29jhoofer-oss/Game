@@ -117,14 +117,14 @@ const UI = (() => {
     const r = c.getBoundingClientRect();
     const aim = Math.atan2(lastMY - (r.top + r.height / 2), lastMX - (r.left + r.width / 2));
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(85, 132, 34 - hop * 0.6, 7, 0, 0, TAU); g.fill();
-    drawBlob(g, 85, 96 - hop, 34, prof.color, prof.hat, aim, t, { sqx: 1 / sq, sqy: sq, blink: (t % 3.5) < 0.12 });
+    drawAvatar(g, 85, 96 - hop, 34, prof.color, prof.hat, aim, t, prof.build, { sqx: 1 / sq, sqy: sq, blink: (t % 3.5) < 0.12 });
   }
 
   // the menu background: a few bots brawling
   function attract() {
     const n = 2 + randi(3), cols = COLORS.slice().sort(() => Math.random() - 0.5);
     const players = [];
-    for (let i = 0; i < n; i++) players.push({ name: 'Bot', color: cols[i], hat: HATS[randi(HATS.length)][0], owner: 'b', bl: 1 });
+    for (let i = 0; i < n; i++) { const c = CLASSES[randi(CLASSES.length)]; players.push({ name: 'Bot', color: cols[i], hat: HATS[randi(HATS.length)][0], owner: 'b', bl: 1, sk: { c: c.id, s: Math.random() < 0.7 ? c.subs[randi(2)].id : '', n: {} } }); }
     startGame('attract', { players });
   }
   function toMenu() {
@@ -482,7 +482,7 @@ const UI = (() => {
     const b = prof.build, body = $('skBody');
     if (!b) {
       body.innerHTML = `<div class="sk-classes">${CLASSES.map((c, k) => `<div class="sk-class" data-cls="${c.id}" style="--cc:${c.color};animation-delay:${k * 0.08}s">
-        <div class="ic">${c.icon}</div><h3>${c.name}</h3><div class="tg">${c.tag}</div>
+        <canvas class="sk-av" width="340" height="250" data-c="${c.id}"></canvas><h3>${c.icon} ${c.name}</h3><div class="tg">${c.tag}</div>
         <ul class="sk-list">${c.pros.map(x => `<li class="good">${x}</li>`).join('')}${c.cons.map(x => `<li class="bad">${x}</li>`).join('')}</ul>
         <div class="subs">${c.subs.map(sb => `<div>${sb.icon} <b>${sb.name}</b> — ${sb.sig.name}</div>`).join('')}</div>
         <div class="pick">Choose ${c.name}</div></div>`).join('')}</div>`;
@@ -499,7 +499,7 @@ const UI = (() => {
     const rank = id => b.n[id] || 0;
     let delay = 0; const d = () => (delay += 0.03);
     body.innerHTML = `<div class="sk-tree" style="--cc:${c.color}">
-      <div class="sk-info"><div class="ic">${c.icon}</div><h3>${c.name}</h3><div class="tg">${c.tag}</div>
+      <div class="sk-info"><canvas class="sk-av big" width="400" height="300" data-c="${c.id}" data-s="${b.s}" data-n="1"></canvas><h3>${c.icon} ${c.name}</h3><div class="tg">${c.tag}</div>
         <ul class="sk-list">${c.pros.map(x => `<li class="good">${x}</li>`).join('')}${c.cons.map(x => `<li class="bad">${x}</li>`).join('')}</ul>
         ${sub ? `<div class="sub-tag">${sub.icon} ${sub.name}</div>` : ''}
         <div class="hint">Reset to change class: every point comes back.</div></div>
@@ -565,6 +565,20 @@ const UI = (() => {
     for (const [l, k] of [['Reflect', 'reflect'], ['Blink', 'blink'], ['Shockwave', 'shock'], ['Ghost rounds', 'ghost']]) if (s1[k] && !s0[k]) parts.push(`<span class="up">${l} ✓</span>`);
     $('skStats').innerHTML = parts.join('');
   }
+  // your blob wearing each class (class cards) or your current build (tree)
+  function drawSkillAvatars(t) {
+    if (screen !== 'skills') return;
+    document.querySelectorAll('.sk-av').forEach((cv, k) => {
+      const g = cv.getContext('2d'), w = cv.width, h = cv.height, r = h * 0.24;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+      const hover = cv.parentElement.matches(':hover'), tt = t + k * 0.7;
+      const hop = Math.abs(Math.sin(tt * (hover ? 5 : 2.2))) * h * (hover ? 0.1 : 0.06);
+      const build = { c: cv.dataset.c, s: cv.dataset.s || '', n: {} };
+      const aim = hover || cv.dataset.n ? Math.sin(tt * 1.3) * 0.5 - 0.15 : -0.25 + Math.sin(tt * 0.8) * 0.2;
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(w / 2, h * 0.86, r - hop * 0.4, r * 0.2, 0, 0, TAU); g.fill();
+      drawAvatar(g, w / 2 - r * 0.35, h * 0.86 - r * 1.05 - hop, r, prof.color, unlocked(prof.hat) ? prof.hat : 'none', aim, tt, build, { blink: (tt % 3.5) < 0.12 });
+    });
+  }
   function resetTree() {
     if (!prof.build) return;
     if (!confirm('Reset your skill tree? You get all ' + buildSpent(prof.build) + ' points back and can pick a new class.')) return;
@@ -579,7 +593,7 @@ const UI = (() => {
     attract();
     if (code) joinRoom(code); else show('menu');
     if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) toast('SCRAPPERS plays best on a computer with a mouse (or a gamepad).', 6000);
-    const loop = t => { drawPreview(t / 1000); requestAnimationFrame(loop); };
+    const loop = t => { drawPreview(t / 1000); drawSkillAvatars(t / 1000); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
   return { init, showPick, onGrant, remoteHover, hideCards, showResults, hideResults, onNet, enterMatch, toast, get screen() { return screen; }, prof: () => prof };
