@@ -7,6 +7,7 @@ const BASE_STATS = {
   lifesteal: 0, poison: 0, slow: 0, knock: 240, blockCd: 3, blockDur: 0.32,
   reflect: 0, shock: 0, refill: 0, blink: 0, blockHeal: 0, regen: 0, revives: 0, burst: 1, split: 0,
   thunder: 0, hole: 0, fly: 0, armor: 0, ram: 0, drone: 0, infinite: 0, nova: 0,
+  crit: 0, rage: 0, dodge: 0,
 };
 
 const CARDS = [
@@ -62,8 +63,10 @@ const RARITY = [
   { name: 'Legendary', w: 5, color: '#ff5cf0' },
 ];
 
-function computeStats(cardIds) {
+// build: the player's skill tree (skills.js), applied before the cards
+function computeStats(cardIds, build) {
   const s = { ...BASE_STATS };
+  if (build && typeof applyBuild === 'function') applyBuild(s, build);
   for (const id of cardIds) { const c = CARD_BY_ID[id]; if (c) c.fx(s); }
   s.rate = Math.max(0.05, s.rate);
   s.reload = Math.max(0.25, s.reload);
@@ -71,6 +74,8 @@ function computeStats(cardIds) {
   s.maxhp = Math.round(s.maxhp);
   s.ammo = Math.min(20, s.ammo);
   s.shots = Math.min(15, s.shots);
+  s.armor = Math.min(0.6, s.armor); s.dodge = Math.min(0.35, s.dodge); s.crit = Math.min(0.6, s.crit);
+  s.blockCd = Math.max(0.6, s.blockCd);
   return s;
 }
 
