@@ -509,10 +509,10 @@ const UI = (() => {
         <div class="sk-subs">${c.subs.map(sb => {
           const chosen = sub === sb, other = sub && !chosen, can = open && !sub && prof.sp >= SUB_COST;
           return `<div class="sk-sub ${chosen ? 'chosen' : ''} ${other ? 'other' : ''}">
-            <div class="sh"><span class="si">${sb.icon}</span><div><b>${sb.name}</b><small>${sb.tag}</small></div>
-              ${!sub ? `<button class="choose" data-sub="${sb.id}" ${can ? '' : 'disabled'}>${open ? `Choose · ${SUB_COST} ⭐` : '🔒 Locked'}</button>` : ''}</div>
+            <div class="sh"><span class="si">${sb.icon}</span><div><b>${sb.name}</b><small>${sb.tag}</small></div></div>
             <div class="sk-sig"><b>★ ${sb.sig.name}</b>${sb.sig.desc}</div>
-            <div class="sk-row">${sb.nodes.map(n => nodeHTML(n, rank(n.id), chosen && prof.sp > 0 && rank(n.id) < n.max, !chosen, c.color, d())).join('')}</div></div>`;
+            <div class="sk-row">${sb.nodes.map(n => nodeHTML(n, rank(n.id), chosen && prof.sp > 0 && rank(n.id) < n.max, !chosen, c.color, d())).join('')}</div>
+            ${!sub ? `<button class="choose" data-sub="${sb.id}" ${can ? '' : 'disabled'}>${open ? `Choose · ${SUB_COST} ★` : '🔒 Locked'}</button>` : ''}</div>`;
         }).join('')}</div>
       </div></div>`;
     body.querySelectorAll('.sk-node').forEach(el => {
@@ -524,10 +524,9 @@ const UI = (() => {
       el.onmouseenter = () => SFX.hover();
       el.onclick = () => {
         if (prof.sp <= 0) return;
-        const id = el.dataset.node;
+        const id = el.dataset.node, before = classPoints(b);
         prof.sp--; b.n[id] = (b.n[id] || 0) + 1; prof.build = cleanBuild(b); save();
         SFX.point(); floatAt(el, '+1');
-        const before = classPoints(b) - 1;
         renderSkills(id); setPts(true);
         if (before < SUB_UNLOCK && classPoints(prof.build) >= SUB_UNLOCK) { SFX.levelUp(); toast('🔓 Subclasses unlocked!'); }
       };

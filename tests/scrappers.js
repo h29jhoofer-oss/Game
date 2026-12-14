@@ -39,13 +39,36 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await pg.waitForTimeout(900);
   await pg.click('.card.live >> nth=0');
   check('picked card is applied and the next round starts', await until(pg, `G.players[0].cards.length===1 && G.round===2`, 5000));
-  check('every card fits its frame', await pg.evaluate(`(()=>{ G.tasks=[]; handleFlow({t:'pick',hands:{0:['boom','titan','buckshot','overclock','mortar']}});
-    return [...document.querySelectorAll('.card')].length===5; })()`) && await (async () => { await pg.waitForTimeout(1200); return pg.evaluate(`[...document.querySelectorAll('.card')].every(c=>c.querySelector('.cstats').getBoundingClientRect().bottom<=c.querySelector('.face').getBoundingClientRect().bottom)`); })());
+  {
+    const ids = await pg.evaluate('CARDS.map(c=>c.id)'), bad = [];
+    for (let k = 0; k < ids.length; k += 5) {
+      const hand = ids.slice(k, k + 5);
+      await pg.evaluate(`(()=>{ G.tasks=[]; handleFlow({t:'pick',hands:{0:${JSON.stringify(hand)}}}); })()`);
+      await pg.waitForTimeout(1100);
+      bad.push(...await pg.evaluate(`[...document.querySelectorAll('.card')].filter(c=>c.querySelector('.cstats').getBoundingClientRect().bottom>c.querySelector('.face').getBoundingClientRect().bottom+0.5).map(c=>c.querySelector('.cname').textContent)`));
+    }
+    check(`every card fits its frame (${ids.length} cards)`, ids.length >= 90 && bad.length === 0, bad.join(', '));
+  }
   // ---- every card in play (bots)
   await pg.evaluate(`(()=>{ UI.hideCards(); startGame('attract',{players:[{name:'A',color:'#ff8a3d',owner:'b',bl:1},{name:'B',color:'#3dd6ff',owner:'b',bl:1}]});
     const ids=CARDS.map(c=>c.id); G.players[0].cards=ids.slice(0,16); G.players[1].cards=ids.slice(16); G.tasks=[]; beginRound(0,1); })()`);
   await pg.waitForTimeout(8000);
   check('all cards together run without errors', pg.errors.length === 0, pg.errors.join(' | '));
+  // ---- the newer card powers, one by one
+  await pg.evaluate(`(()=>{ UI.hideCards(); G.tasks=[]; startGame('bot',{ botLevel:1, players:[{name:'Me',color:'#ff8a3d',owner:0},{name:'Bot',color:'#3dd6ff',owner:'b',bl:1}] }); })()`);
+  await until(pg, `G.mode==='bot' && G.players.length>=2`);
+  check('bubble, pierce, execute, thorns and knockout heals work', await pg.evaluate(`(()=>{
+    G.phase='fight'; const a=G.players[0], v=G.players[1];
+    const mk=(o,x)=>Object.assign({ id: 'T'+Math.random(), o, x:v.x, y:v.y, vx:900, vy:0, r:5, d:20, cr:0, bn:0, ex:0, hm:0, gh:0, lf:2, ps:0, sl:0, kb:100, sp:0, gv:0, ls:0, bh:0, pc:0, wv:0, ac:0, gr:0, xe:0, sn:0, bb:0, age:0.5, trail:[], hidden:0, dead:false }, x);
+    const ok={};
+    v.st=computeStats(['bubble'], null); v.bubble=1; v.hp=v.st.maxhp; v.blockT=0; v.st.dodge=0;
+    let b=mk(0); G.bullets.push(b); localBulletHit(v,b); ok.bubble = v.hp===v.st.maxhp && v.bubble===0 && b.dead;
+    b=mk(0,{pc:1}); G.bullets.push(b); localBulletHit(v,b); ok.pierce = !b.dead && b.hv.includes(v.i) && v.hp<v.st.maxhp;
+    v.hp=v.st.maxhp*0.2; const h0=v.hp; b=mk(0,{xe:1,d:5}); G.bullets.push(b); localBulletHit(v,b); ok.execute = Math.abs((h0-v.hp)-10*(1-v.st.armor))<0.01;
+    v.hp=v.st.maxhp; v.st.thorns=15; a.alive=true; a.hp=a.st.maxhp; a.x=v.x-30; a.y=v.y; b=mk(0); G.bullets.push(b); localBulletHit(v,b); ok.thorns = a.hp < a.st.maxhp;
+    a.st.killHeal=40; a.hp=10; v.alive=true; applyDie({t:'die', v:v.i, by:a.i, x:v.x, y:v.y}); ok.killHeal = a.hp===50;
+    a.st=computeStats(['rocketjump'], null); a.aim=Math.PI/2; a.vy=0; a.ammo=3; fireVolley(a); ok.rocket = a.vy < -300;
+    window.__ok=ok; return Object.values(ok).every(Boolean); })()`), await pg.evaluate('JSON.stringify(window.__ok)'));
   // ---- living arenas: every map at every size, with all the legendaries in play
   check('every arena has its moving parts, boards and hazards', await pg.evaluate(`(()=>{ let ok = true;
     for (let mi = 0; mi < MAPS.length; mi++) for (const n of [2, 3, 4]) { const a = buildArena(mi, n); const f = MAP_FX[mi];
@@ -71,13 +94,13 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const sk = await open(sctx, BASE);
   check('old profiles get a point per level they already have', await sk.evaluate(`UI.prof().sp===8 && document.getElementById('skBadge').textContent==='8'`));
   await sk.evaluate(`document.getElementById('btnSkills').click()`);
-  check('skill tree offers four classes with two subclasses each', await until(sk, `UI.screen==='skills' && document.querySelectorAll('.sk-class').length===4`) && await sk.evaluate(`CLASSES.every(c => c.subs.length===2 && c.pros.length && c.cons.length)`));
+  check('skill tree offers four classes with four subclasses each', await until(sk, `UI.screen==='skills' && document.querySelectorAll('.sk-class').length===4`) && await sk.evaluate(`CLASSES.every(c => c.subs.length===4 && c.pros.length && c.cons.length)`));
   await sk.evaluate(`document.querySelector('.sk-class[data-cls="bru"]').click()`);
-  check('subclasses stay locked until four class points', await until(sk, `document.querySelectorAll('.choose[disabled]').length===2 && document.querySelectorAll('.sk-sub .sk-node.can').length===0`));
+  check('subclasses stay locked until four class points', await until(sk, `document.querySelectorAll('.choose[disabled]').length===4 && document.querySelectorAll('.sk-sub .sk-node.can').length===0`));
   for (let i = 0; i < 4; i++) await sk.evaluate(`document.querySelector('.sk-main > .sk-row .sk-node.can').click()`);
   await sk.evaluate(`document.querySelector('.choose[data-sub="bers"]:not([disabled])').click()`);
   check('choosing a subclass costs two points and changes stats', await until(sk, `UI.prof().sp===2 && UI.prof().build.s==='bers' && computeStats([], UI.prof().build).lifesteal > 0 && computeStats([], UI.prof().build).maxhp > BASE_STATS.maxhp`)
-    && await sk.evaluate(`document.querySelectorAll('.sk-sub.chosen .sk-node.can').length===3 && document.querySelectorAll('.sk-sub.other').length===1`));
+    && await sk.evaluate(`document.querySelectorAll('.sk-sub.chosen .sk-node.can').length===3 && document.querySelectorAll('.sk-sub.other').length===3`));
   sk.on('dialog', d => d.accept());
   await sk.evaluate(`document.getElementById('skReset').click()`);
   check('reset gives every point back', await until(sk, `UI.prof().sp===8 && UI.prof().build===null && document.querySelectorAll('.sk-class').length===4`));
@@ -92,7 +115,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const pic = b => { g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,160,160); drawAvatar(g, 70, 90, 30, '#ff8a3d', 'none', 0, 1, b); return cv.toDataURL(); };
     const seen = new Set([pic(null)]);
     for (const c of CLASSES) { seen.add(pic({c:c.id,s:'',n:{}})); for (const sb of c.subs) seen.add(pic({c:c.id,s:sb.id,n:{}})); }
-    return seen.size === 13; })()`) && await sk.evaluate(`document.querySelectorAll('.sk-av').length >= 1`));
+    return seen.size === 1 + CLASSES.length * 5; })()`) && await sk.evaluate(`document.querySelectorAll('.sk-av').length >= 1`));
   check('skill tree runs without errors', sk.errors.length === 0, sk.errors.join(' | '));
   await sctx.close();
 

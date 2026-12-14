@@ -268,6 +268,30 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .sk-stats { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; font-size: 13px; font-weight: 800; }
 .sk-stats span { background: rgba(255,255,255,.07); border-radius: 9px; padding: 4px 10px; }
 .sk-stats .up { color: #7dffaa; } .sk-stats .dn { color: #ff8a9e; }
+/* four subclasses side by side: compact panels, skills as rows */
+.sk-main > .sk-row .sk-node { padding: 7px 8px 6px; }
+.sk-main > .sk-row .sk-node .ni { font-size: 25px; }
+.sk-main > .sk-row .sk-node .nd { min-height: 0; }
+.sk-subs { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.sk-sub { padding: 8px 9px; gap: 6px; min-width: 0; }
+.sk-sub .sh { gap: 7px; }
+.sk-sub .sh .si { font-size: 26px; }
+.sk-sub .sh b { font-size: 18px; line-height: 1.05; }
+.sk-sub .sh small { display: block; font-size: 11px; line-height: 1.15; }
+.sk-sub > .choose { margin-top: auto; width: 100%; font-family: var(--font); font-size: 16px; background: var(--cc); color: var(--ink); border-radius: 10px; padding: 6px 10px 7px; }
+.sk-sub > .choose:disabled { opacity: .45; cursor: default; }
+.sk-sig { font-size: 11.5px; padding: 5px 8px; line-height: 1.25; }
+.sk-sig b { display: block; font-size: 15px; }
+.sk-sub .sk-row { grid-template-columns: 1fr; gap: 7px; }
+.sk-sub .sk-node { display: grid; grid-template-columns: 28px 1fr; grid-template-areas: "i n" "i d" "i p"; align-items: center; text-align: left; padding: 5px 8px 6px; column-gap: 7px; row-gap: 1px; border-radius: 12px; }
+.sk-sub .sk-node .ni { grid-area: i; font-size: 22px; }
+.sk-sub .sk-node .nn { grid-area: n; font-size: 14px; }
+.sk-sub .sk-node .nd { grid-area: d; font-size: 11px; min-height: 0; }
+.sk-sub .sk-node .pips { grid-area: p; margin: 2px 0 0; gap: 3px; }
+.sk-sub .sk-node .pips i { width: 9px; height: 9px; }
+.sk-sub .sk-node.can:hover { transform: translateX(3px) scale(1.03); }
+.sk-sub .sk-node.can::after, .sk-sub .sk-node.maxed::after { top: -8px; right: -6px; font-size: 11px; }
+.sk-class .subs div { margin-top: 4px; padding: 4px 6px; }
 .sk-float { position: absolute; pointer-events: none; font-family: var(--font); font-size: 24px; color: var(--sun); text-shadow: 0 3px 0 rgba(0,0,0,.4); animation: floatUp .8s ease-out forwards; z-index: 5; }
 @keyframes floatUp { to { transform: translateY(-60px) scale(1.3); opacity: 0; } }
 .seat .bl { font-size: 11px; font-weight: 800; opacity: .85; }

@@ -418,7 +418,7 @@ function beginRound(mi, n) {
   G.players.forEach((p, i) => {
     p.st = computeStats(p.cards, p.build); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
     p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = 0; p.blockT = 0;
-    p.poisonT = 0; p.slowT = 0; p.revives = p.st.revives; p.stunT = 0;
+    p.poisonT = 0; p.slowT = 0; p.revives = p.st.revives; p.stunT = 0; p.bubble = p.st.bubble; p.stunFx = 0;
     p.lastHurtBy = -1; p.standOn = null; p.flyFuel = undefined; p.flying = false; p.hazT = 0; p.ramT = 0; p.droneCd = 0.6;
     const [sx, sy] = G.map.spawn[i] || G.map.spawn[i % 2];
     p.x = sx; p.y = sy - p.st.size + 20; p.vx = 0; p.vy = 0; p.spawnT = 0;
@@ -458,7 +458,7 @@ function updateLocal(p, inp, dt) {
     if (p.hp <= 0) { killLocal(p, p.poisonBy); return; }
   }
   // movement
-  const spd = s.speed * (p.slowT > 0 ? 1 - p.slowAmt : 1);
+  const spd = s.speed * (p.slowT > 0 ? 1 - p.slowAmt : 1) * (1 + s.adren * clamp(1 - p.hp / s.maxhp, 0, 1));
   const accel = (p.grounded ? 5200 : 2700) * (p.stunT > 0 ? 0.2 : 1);
   p.vx = approach(p.vx, inp.mx * spd, accel * dt);
   if (inp.jumpPress) p.jumpBuf = 0.13;
@@ -555,7 +555,9 @@ function fireVolley(p) {
   const list = [];
   // skill tree: Deadeye crits double a whole volley; Rage hits harder the more you are hurt
   const crit = s.crit > 0 && Math.random() < s.crit;
-  const dmg = s.dmg * (crit ? 2 : 1) * (1 + s.rage * clamp(1 - p.hp / s.maxhp, 0, 1));
+  let dmg = s.dmg * (crit ? 2 : 1) * (1 + s.rage * clamp(1 - p.hp / s.maxhp, 0, 1));
+  if (s.airDmg && !p.grounded) dmg *= 1 + s.airDmg;
+  if (!s.infinite && !p.burstQ) { if (s.firstDmg && p.ammo === s.ammo - 1) dmg *= 1 + s.firstDmg; if (s.lastDmg && p.ammo === 0) dmg *= 1 + s.lastDmg; }
   for (let k = 0; k < n; k++) {
     const a = p.aim + (n > 1 ? -spreadTot / 2 + spreadTot * k / (n - 1) : 0) + rand(-s.spread, s.spread) * 0.6;
     const v = s.bspeed * (n > 1 ? rand(0.88, 1.08) : 1);
@@ -563,11 +565,17 @@ function fireVolley(p) {
       id: p.i * 1e7 + (++G.bulletSeq), o: p.i, x: p.x + Math.cos(a) * (r + 10), y: p.y + Math.sin(a) * (r + 10),
       vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: s.bsize * (crit ? 1.4 : 1), d: dmg, cr: crit ? 1 : 0, bn: s.bounces, ex: s.explode, hm: s.homing,
       gh: s.ghost, lf: s.life, ps: s.poison, sl: s.slow, kb: s.knock, sp: s.split, gv: s.bgrav, ls: s.lifesteal, bh: s.hole,
+      pc: s.pierce, wv: s.wave, ac: s.accel, gr: s.grow, xe: s.execute, sn: s.stun, bb: s.bounceDmg,
     });
   }
   spawnBullets(list);
   send({ t: 'shot', b: list });
-  p.vx -= Math.cos(p.aim) * Math.min(260, 40 + s.dmg * 1.2) * (p.grounded ? 0.5 : 1);
+  const kick = Math.min(260, 40 + s.dmg * 1.2);
+  p.vx -= Math.cos(p.aim) * kick * (p.grounded ? 0.5 : 1) * Math.min(s.recoil, 3);
+  if (s.recoil > 1) { // rocket jump: the kick works upward too
+    p.vy = Math.max(-1300, p.vy - Math.sin(p.aim) * Math.max(kick, 110) * (s.recoil - 1) * 1.1);
+    if (Math.sin(p.aim) > 0.4) { p.grounded = false; burst(p.x, p.y + s.size, 8, ['#ffb02e', '#ffffff'], 300, { angle: Math.PI / 2, arc: 0.9, type: 'fire', smin: 4, smax: 8, lmin: 0.15, lmax: 0.3 }); }
+  }
   if (G.stats) G.stats.shots[p.i]++;
 }
 function spawnBullets(list) {
@@ -600,6 +608,9 @@ function updateBullets(dt) {
         b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
       }
     } else b.vy += b.gv * dt;
+    if (b.wv) { const w = b.wv * 9 * Math.cos(b.age * 15) * dt, c = Math.cos(w), sn = Math.sin(w); const vx = b.vx; b.vx = vx * c - b.vy * sn; b.vy = vx * sn + b.vy * c; }
+    if (b.ac) { const sp0 = Math.hypot(b.vx, b.vy), f = Math.min(1 + b.ac * dt * 1.6, 3200 / Math.max(1, sp0)); if (f > 1) { b.vx *= f; b.vy *= f; } }
+    if (b.gr && b.r < 34) { b.r = Math.min(34, b.r + b.gr * dt); b.d *= 1 + 0.035 * b.gr * dt; }
     if (b.hidden > 0) b.hidden -= dt;
     const sp = Math.hypot(b.vx, b.vy);
     const n = Math.max(1, Math.ceil(sp * dt / Math.max(3, b.r)));
@@ -614,7 +625,7 @@ function updateBullets(dt) {
           if (b.bn > 0) {
             const inX = px + b.r > rc[0] && px - b.r < rc[0] + rc[2];
             if (inX) b.vy = -b.vy; else b.vx = -b.vx;
-            b.x = px; b.y = py; b.bn--;
+            b.x = px; b.y = py; b.bn--; if (b.bb) b.d *= 1 + b.bb;
             burst(b.x, b.y, 5, '#ffffff', 200, { type: 'spark', lmin: 0.1, lmax: 0.2 }); sfx('bounce');
           } else { bulletDie(b, px, py, true); }
           break;
@@ -622,7 +633,7 @@ function updateBullets(dt) {
         if (b.dead) break;
       }
       for (const p of G.players) {
-        if (!p.alive || p.gone || (p.i === b.o && b.age < 0.3)) continue;
+        if (!p.alive || p.gone || (p.i === b.o && b.age < 0.3) || (b.hv && b.hv.includes(p.i))) continue;
         const rr = p.st.size + b.r;
         if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 > rr * rr) continue;
         if (p.ctrl !== 'remote') { localBulletHit(p, b); break; }
@@ -646,13 +657,17 @@ function bulletDie(b, x, y, wall) {
     const base = Math.atan2(-b.vy, -b.vx), kids = [];
     for (let k = 0; k < b.sp; k++) {
       const a = base + (k - (b.sp - 1) / 2) * 0.55, v = Math.hypot(b.vx, b.vy) * 0.7;
-      kids.push({ id: b.id + 's' + k, o: b.o, x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.max(3, b.r * 0.7), d: b.d * 0.4, bn: 0, ex: 0, hm: 0, gh: 0, lf: 0.8, ps: b.ps, sl: b.sl, kb: b.kb * 0.5, sp: 0, gv: b.gv, ls: b.ls, age: 0.3, trail: [], hidden: 0, dead: false });
+      kids.push({ pc: 0, wv: b.wv, ac: 0, gr: 0, xe: b.xe, sn: b.sn, bb: 0, id: b.id + 's' + k, o: b.o, x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.max(3, b.r * 0.7), d: b.d * 0.4, bn: 0, ex: 0, hm: 0, gh: 0, lf: 0.8, ps: b.ps, sl: b.sl, kb: b.kb * 0.5, sp: 0, gv: b.gv, ls: b.ls, age: 0.3, trail: [], hidden: 0, dead: false });
     }
     G.bullets.push(...kids);
   }
 }
 
 function localBulletHit(p, b) {
+  if (p.blockT <= 0 && p.bubble > 0) {
+    const ev = { t: 'blk', id: b.id, v: p.i, x: Math.round(b.x), y: Math.round(b.y), bu: 1 };
+    send(ev); applyBlock(ev); return;
+  }
   if (p.blockT <= 0 && p.st.dodge > 0 && !b.dodged && Math.random() < p.st.dodge) {
     b.dodged = 1; // one roll per bullet
     const ev = { t: 'blk', id: b.id, v: p.i, x: Math.round(b.x), y: Math.round(b.y), dg: 1 };
@@ -672,16 +687,27 @@ function localBulletHit(p, b) {
     return;
   }
   const sp = Math.hypot(b.vx, b.vy) || 1;
-  const ev = { t: 'hit', id: b.id, v: p.i, o: b.o, d: Math.round(b.d * 10) / 10, x: Math.round(b.x), y: Math.round(b.y), ex: b.ex, ls: b.ls, kb: b.kb, bh: b.bh || 0, cr: b.cr || 0 };
+  const exe = b.xe > 0 && p.hp < p.st.maxhp * 0.35;
+  const d = b.d * (exe ? 1 + b.xe : 1);
+  const ev = { t: 'hit', id: b.id, v: p.i, o: b.o, d: Math.round(d * 10) / 10, x: Math.round(b.x), y: Math.round(b.y), ex: b.ex, ls: b.ls, kb: b.kb, bh: b.bh || 0, cr: b.cr || 0, pc: b.pc > 0 ? 1 : 0, xe: exe ? 1 : 0 };
   send(ev); applyHit(ev);
-  hurtLocal(p, b.d, b.o, b.vx / sp * b.kb, b.vy / sp * b.kb * 0.6 - b.kb * 0.45, { poison: b.ps * b.d / 3, slow: b.sl });
+  hurtLocal(p, d, b.o, b.vx / sp * b.kb, b.vy / sp * b.kb * 0.6 - b.kb * 0.45, { poison: b.ps * b.d / 3, slow: b.sl, stun: b.sn });
+  // thorns: whoever shot you gets pricked (an area hit on them, so it lands on their own machine)
+  const sh = G.players[b.o];
+  if (p.st.thorns > 0 && sh && sh !== p && sh.alive) {
+    const tv = { t: 'aoe', o: p.i, x: Math.round(sh.x), y: Math.round(sh.y), r: 70, d: p.st.thorns, kb: 250, th: 1 }; send(tv); applyAoe(tv);
+  }
 }
 
 function applyHit(ev) {
-  const b = G.bullets.find(q => q.id === ev.id); if (b) b.dead = true;
+  const b = G.bullets.find(q => q.id === ev.id);
+  if (b) { if (ev.pc && b.pc > 0) { b.pc--; (b.hv = b.hv || []).push(ev.v); } else b.dead = true; }
   const v = G.players[ev.v], o = G.players[ev.o];
   if (v) {
     if (ev.cr) { popText(ev.x, ev.y - 30, 'CRIT!', '#ffd23f', 30, 0.8); ring(ev.x, ev.y, 6, 60, '#ffd23f', 0.3, 5); }
+    if (b && b.sn) v.stunFx = Math.max(v.stunFx || 0, b.sn);
+    if (ev.xe) { popText(ev.x, ev.y - 52, 'EXECUTE!', '#ff4f6a', 26, 0.8); ring(ev.x, ev.y, 6, 70, '#ff4f6a', 0.3, 6); }
+    if (ev.pc) burst(ev.x, ev.y, 10, ['#ffffff', '#bff6ff'], 700, { angle: b ? Math.atan2(b.vy, b.vx) : 0, arc: 0.3, type: 'spark', lmin: 0.1, lmax: 0.25 });
     v.hitFlash = 1; v.sq = 0.75; v.sqv = 0;
     burst(ev.x, ev.y, 14 + Math.min(20, ev.d / 2), [v.color, lighten(v.color, 0.4), '#ffffff'], 420, { type: 'dot', smin: 3, smax: 7, grav: 900, lmin: 0.3, lmax: 0.7 });
     burst(ev.x, ev.y, 8, '#ffffff', 600, { type: 'spark', lmin: 0.08, lmax: 0.2 });
@@ -698,6 +724,13 @@ function applyHit(ev) {
 function applyBlock(ev) {
   const b = G.bullets.find(q => q.id === ev.id); if (b) b.dead = true;
   const v = G.players[ev.v]; if (!v) return;
+  if (ev.bu) { // a bubble pops instead of you
+    v.bubble = Math.max(0, (v.bubble || 0) - 1);
+    burst(v.x, v.y, 18, ['#bff6ff', '#ffffff', '#ff9ef0'], 420, { type: 'bubble', smin: 3, smax: 7, lmin: 0.3, lmax: 0.6, drag: 0.9 });
+    ring(v.x, v.y, v.st.size + 10, v.st.size + 46, '#bff6ff', 0.3, 4);
+    popText(v.x, v.y - v.st.size - 40, 'POP!', '#bff6ff', 26, 0.7); sfx('blockHit');
+    return;
+  }
   if (ev.dg) { // dodged: a quick sidestep blur instead of a shield
     for (let k = 1; k <= 3; k++) part({ x: v.x - k * 9, y: v.y, type: 'ghost', size: v.st.size, color: v.color, life: 0.12 + k * 0.05, max: 0.3 });
     popText(v.x, v.y - v.st.size - 40, 'DODGE!', '#d6b8ff', 24, 0.7); sfx('blink');
@@ -728,6 +761,17 @@ function explosion(x, y, rad, dmg, owner, kb) {
 }
 function applyAoe(ev) {
   const o = G.players[ev.o];
+  if (ev.th) { // thorns: a small prick, not a blast
+    burst(ev.x, ev.y, 10, ['#7ad15a', '#ffffff'], 380, { type: 'shard', smin: 3, smax: 6, lmin: 0.2, lmax: 0.4 });
+    popText(ev.x, ev.y - 46, '🌵', '#7ad15a', 22, 0.6);
+    for (const p of G.players) {
+      if (p.ctrl === 'remote' || !p.alive || p.i === ev.o) continue;
+      if (Math.hypot(p.x - ev.x, p.y - ev.y) > ev.r + p.st.size) continue;
+      const a = Math.atan2(p.y - ev.y, p.x - ev.x);
+      hurtLocal(p, ev.d, ev.o, Math.cos(a) * ev.kb, -ev.kb * 0.4, {});
+    }
+    return;
+  }
   if (ev.nv) {
     part({ x: ev.x, y: ev.y, type: 'flash', size: ev.r * 1.4, color: '#fff3c4', life: 0.25, max: 0.25 });
     for (let k = 0; k < 4; k++) ring(ev.x, ev.y, 10, ev.r * (0.6 + k * 0.17), ['#ffffff', '#ffd23f', '#ff9a2e', o ? o.color : '#fff'][k], 0.45 + k * 0.1, 12 - k * 2);
@@ -755,6 +799,12 @@ function doBlock(p) {
   sfx('block');
   if (s.blockHeal) { p.hp = Math.min(s.maxhp, p.hp + s.blockHeal); burst(p.x, p.y, 10, '#6dff8a', 160, { type: 'plus', smin: 6, smax: 9, grav: -200, lmin: 0.5, lmax: 0.8 }); }
   if (s.refill) { p.ammo = s.ammo; p.reloadT = 0; p.readyFlash = 1; }
+  if (s.dash && !s.blink) {
+    const ox = p.x, oy = p.y;
+    p.vx = Math.cos(p.aim) * s.dash; p.vy = Math.min(p.vy, 0) + Math.sin(p.aim) * s.dash * 0.55 - 120;
+    for (let k = 1; k <= 4; k++) part({ x: ox - Math.cos(p.aim) * k * 10, y: oy - Math.sin(p.aim) * k * 10, type: 'ghost', size: s.size, color: p.color, life: 0.1 + k * 0.04, max: 0.3 });
+    burst(ox, oy, 10, '#ffffff', 300, { angle: p.aim + Math.PI, arc: 0.7, type: 'spark' }); sfx('jump');
+  }
   if (s.blink) {
     const ox = p.x, oy = p.y; let d = 240;
     while (d > 0) { const nx = p.x + Math.cos(p.aim) * d, ny = p.y + Math.sin(p.aim) * d; if (freeSpot(nx, ny, s.size) && nx > -100 && nx < worldW() + 100) { p.x = nx; p.y = ny; break; } d -= 12; }
@@ -779,6 +829,7 @@ function hurtLocal(p, dmg, by, kx, ky, o) {
   p.lastHurtBy = by; p.hitFlash = 1;
   if (p.ctrl === 'human') { G.hurtVig = Math.min(1, G.hurtVig + 0.4 + dmg / 80); sfx('hurt'); }
   if (o.poison > 0) { p.poisonT = 3; p.poisonDps = o.poison; p.poisonBy = by; }
+  if (o.stun > 0) { p.stunT = Math.max(p.stunT, o.stun); p.stunFx = Math.max(p.stunFx || 0, o.stun); }
   if (o.slow > 0) { p.slowT = 2; p.slowAmt = o.slow; burst(p.x, p.y, 10, ['#bfefff', '#ffffff'], 200, { type: 'shard', smin: 3, smax: 6 }); }
   if (p.hp <= 0) killLocal(p, by);
 }
@@ -805,6 +856,11 @@ function applyDie(ev) {
   shake(22); flash(0.45, '#ffffff'); G.hitstop = 0.09; G.slowT = 0.9; G.zoomT = 1.1; G.zoomX = x; G.zoomY = y;
   if (!ev.ro) { G.ko = 1; G.koText = ['K.O.!', 'SPLAT!', 'BONK!', 'POP!', 'WRECKED!'][randi(5)]; }
   if (G.stats && ev.by >= 0 && ev.by !== ev.v) G.stats.kills[ev.by]++;
+  const k = G.players[ev.by];
+  if (k && k !== p && k.alive && k.ctrl !== 'remote' && k.st.killHeal > 0) {
+    const h = Math.min(k.st.maxhp - k.hp, k.st.killHeal);
+    if (h > 0) { k.hp += h; burst(k.x, k.y, 14, '#6dff8a', 200, { type: 'plus', smin: 6, smax: 10, grav: -200, lmin: 0.5, lmax: 0.9 }); }
+  }
   sfx('die');
   checkRoundEnd();
 }
@@ -1243,6 +1299,16 @@ function drawBullets() {
 // Skill-tree class gear, drawn in three layers around the blob (all in the blob's own frame).
 // back: behind the body; body: on the body, under the face; face: over the eyes, under the hat.
 const INK = '#1a1420';
+const ARC_GLOW = { hex: '#c06bff', storm: '#9be8ff', cryo: '#bfefff', chrono: '#ffd98a' };
+const PLATE = { bers: '#7d5a4a', thorn: '#6b7a3a' };
+const TRI_SCARF = { sabo: '#3f8a3a', acro: '#e8413c', gamb: '#2f7a4a' };
+const TRI_MASK = { sabo: '#24402a', acro: '#7a1f2a', gamb: '#1f3a2a' };
+const GUN_DRUM = { desp: '#c9632e', bounty: '#c8ccd6', trick: '#e8413c' };
+function star(c, x, y, R, n = 5) {
+  c.beginPath();
+  for (let k = 0; k < n * 2; k++) { const a = -Math.PI / 2 + k * Math.PI / n, q = k % 2 ? R * 0.45 : R; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  c.closePath();
+}
 function drawGear(c, layer, b, r, color, aim, t) {
   if (!b || !b.c) return;
   const S = r / 20, sub = b.s, face = Math.cos(aim) >= 0 ? 1 : -1;
@@ -1260,10 +1326,17 @@ function drawGear(c, layer, b, r, color, aim, t) {
       c.rotate(-0.75); c.fillStyle = '#7a4a25'; c.fillRect(-r * 1.2, -4 * S, r * 2.4, 8 * S); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1.5 * S; c.strokeRect(-r * 1.2, -4 * S, r * 2.4, 8 * S);
       c.fillStyle = '#ffd23f'; for (let k = -2; k <= 2; k++) { c.fillRect(k * 6.5 * S - 1.6 * S, -3 * S, 3.2 * S, 6 * S); }
       c.restore();
+      if (sub === 'bounty') { c.fillStyle = '#ffd23f'; ln(1.6); star(c, 9 * S, 9 * S, 5 * S); c.fill(); c.stroke(); c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(9 * S, 9 * S, 1.2 * S, 0, TAU); c.fill(); } // sheriff star
       if (sub === 'desp') { // red neckerchief
         c.fillStyle = '#e8413c'; ln(2); c.beginPath(); c.moveTo(-11 * S, 9 * S); c.quadraticCurveTo(0, 13 * S, 11 * S, 9 * S); c.lineTo(face * 3 * S, 22 * S); c.closePath(); c.fill(); c.stroke();
         c.fillStyle = '#fff'; for (const [a, q] of [[-5, 12], [4, 12], [0, 16]]) { c.beginPath(); c.arc((a + face) * S, q * S, 1.2 * S, 0, TAU); c.fill(); }
       }
+    }
+    if (layer === 'face' && sub === 'trick') { // an ace tucked behind the strap, poking out
+      c.save(); c.translate(13 * S, -12 * S); c.rotate(0.35 + Math.sin(t * 2) * 0.06);
+      c.fillStyle = '#ffffff'; ln(1.5); c.beginPath(); c.roundRect ? c.roundRect(-4 * S, -6 * S, 8 * S, 12 * S, 1.5 * S) : c.rect(-4 * S, -6 * S, 8 * S, 12 * S); c.fill(); c.stroke();
+      c.fillStyle = '#e8413c'; c.font = `${8 * S}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('♥', 0, 0.5 * S);
+      c.restore();
     }
     if (layer === 'face' && sub === 'sharp') { // monocle scope on the leading eye
       const cx = fx + face * ex, cy = fy + ey;
@@ -1272,13 +1345,26 @@ function drawGear(c, layer, b, r, color, aim, t) {
       c.strokeStyle = '#ffd23f'; c.lineWidth = Math.max(1, 1.2 * S); c.beginPath(); c.moveTo(cx, cy + er * 1.45); c.quadraticCurveTo(cx + face * 4 * S, cy + 10 * S, cx - face * 2 * S, cy + 15 * S); c.stroke();
     }
   } else if (b.c === 'bru') {
+    if (layer === 'back' && sub === 'brawl') { // headband tails
+      c.fillStyle = '#e8413c'; ln(1.8);
+      for (const k of [0, 1]) { const w = Math.sin(t * 10 + k * 2) * 2.5 * S; c.beginPath(); c.moveTo(-face * r * 0.8, -r * 0.6); c.lineTo(-face * (r + 12 * S), -r * 0.6 + (k * 7 - 2) * S + w); c.lineTo(-face * (r + 9 * S), -r * 0.6 + (k * 7 + 2) * S + w); c.closePath(); c.fill(); c.stroke(); }
+    }
+    if (layer === 'back' && sub === 'thorn') { // cactus spikes along the back
+      c.fillStyle = '#4a8a3a'; ln(1.8);
+      for (let a = -2.9; a <= -0.2; a += 0.45) { const ca = Math.cos(a), sa = Math.sin(a); c.beginPath(); c.moveTo(ca * r * 0.85 - sa * 3.5 * S, sa * r * 0.85 + ca * 3.5 * S); c.lineTo(ca * r * 1.42, sa * r * 1.42); c.lineTo(ca * r * 0.85 + sa * 3.5 * S, sa * r * 0.85 - ca * 3.5 * S); c.closePath(); c.fill(); c.stroke(); }
+      c.fillStyle = '#ff7ab8'; for (let k = 0; k < 5; k++) { const a = k * TAU / 5; c.beginPath(); c.arc(-4 * S + Math.cos(a) * 2 * S, -r * 1.05 + Math.sin(a) * 2 * S, 1.6 * S, 0, TAU); c.fill(); }
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(-4 * S, -r * 1.05, 1.3 * S, 0, TAU); c.fill();
+    }
     if (layer === 'body') {
       clipBody(); // steel chest plate on the lower body
-      c.fillStyle = sub === 'bers' ? '#7d5a4a' : '#9aa3b5'; c.fillRect(-r, r * 0.42, r * 2, r);
+      c.fillStyle = PLATE[sub] || '#9aa3b5'; c.fillRect(-r, r * 0.42, r * 2, r);
       c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-r, r * 0.42, r * 2, 2 * S);
       c.strokeStyle = INK; c.lineWidth = 2 * S; c.beginPath(); c.moveTo(-r, r * 0.42); c.lineTo(r, r * 0.42); c.stroke();
       c.fillStyle = '#5d6474'; for (const k of [-12, -4, 4, 12]) { c.beginPath(); c.arc(k * S, r * 0.42 + 4 * S, 1.4 * S, 0, TAU); c.fill(); }
       c.restore();
+      if (sub === 'brawl') { // fighter's headband
+        clipBody(); c.fillStyle = '#e8413c'; c.fillRect(-r, -r * 0.66, r * 2, r * 0.2); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-r, -r * 0.66, r * 2, 1.5 * S); c.restore();
+      }
       if (sub === 'guard') { // crest on the plate
         c.fillStyle = '#4fb3ff'; ln(1.8); c.beginPath(); c.moveTo(-5 * S, 12 * S); c.lineTo(5 * S, 12 * S); c.lineTo(5 * S, 16 * S); c.quadraticCurveTo(0, 21 * S, -5 * S, 16 * S); c.closePath(); c.fill(); c.stroke();
         c.fillStyle = '#ffd23f'; c.fillRect(-1 * S, 13 * S, 2 * S, 5 * S);
@@ -1289,7 +1375,7 @@ function drawGear(c, layer, b, r, color, aim, t) {
       }
       // shoulder pauldrons stick out of the silhouette
       for (const k of [-1, 1]) {
-        c.fillStyle = sub === 'bers' ? '#7d5a4a' : '#9aa3b5'; ln(2.2);
+        c.fillStyle = PLATE[sub] || '#9aa3b5'; ln(2.2);
         c.beginPath(); c.ellipse(k * r * 0.9, r * 0.05, r * 0.36, r * 0.3, k * 0.3, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
         if (sub === 'bers') { c.fillStyle = '#f3ead8'; for (const d of [-0.18, 0.12]) { const bx = k * r * (0.9 + d), by = r * 0.05 - r * 0.24; c.beginPath(); c.moveTo(bx - 2.5 * S, by + 2 * S); c.lineTo(bx + k * 2 * S, by - 7 * S); c.lineTo(bx + 2.5 * S, by + 2 * S); c.closePath(); c.fill(); c.stroke(); } }
         if (sub === 'guard') { c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(k * r * 0.9, r * -0.08, 1.8 * S, 0, TAU); c.fill(); }
@@ -1304,16 +1390,30 @@ function drawGear(c, layer, b, r, color, aim, t) {
         c.lineTo(r * 0.85, r * 0.3); c.closePath(); c.fill(); c.globalAlpha = 1;
       }
       // long scarf trailing behind
-      c.strokeStyle = sub === 'sabo' ? '#3f8a3a' : '#6c48c9'; c.lineWidth = 6 * S; c.beginPath(); c.moveTo(-face * 4 * S, 10 * S);
+      c.strokeStyle = TRI_SCARF[sub] || '#6c48c9'; c.lineWidth = 6 * S; c.beginPath(); c.moveTo(-face * 4 * S, 10 * S);
       for (let k = 1; k <= 4; k++) c.lineTo(-face * (4 + k * 7) * S, (10 + k * 1.5 + Math.sin(t * 9 - k) * 3) * S);
       c.stroke();
     }
     if (layer === 'body') {
       if (sub === 'phan') { clipBody(); c.fillStyle = '#4b3f78'; c.beginPath(); c.arc(0, -r * 1.3, r * 1.08, 0, TAU); c.fill(); c.strokeStyle = '#8a78c9'; c.lineWidth = 2.5 * S; c.stroke(); c.restore(); } // hood
       // domino mask behind the eyes
-      c.fillStyle = sub === 'sabo' ? '#24402a' : '#3a2a6a';
+      c.fillStyle = TRI_MASK[sub] || '#3a2a6a';
       c.beginPath(); c.ellipse(fx, fy + ey, r * 0.72, er * 1.45, 0, 0, TAU); c.fill();
       for (const k of [-1, 1]) { c.beginPath(); c.moveTo(fx + k * r * 0.66, fy + ey - 2 * S); c.lineTo(fx + k * r * 0.98, fy + ey - 5 * S); c.lineTo(fx + k * r * 0.95, fy + ey + 2 * S); c.fill(); }
+    }
+    if (layer === 'face' && sub === 'acro') { // circus ruff collar
+      for (let k = 0; k <= 8; k++) {
+        const a = 0.35 + k * (Math.PI - 0.7) / 8, ca = Math.cos(a), sa = Math.sin(a);
+        c.fillStyle = k % 2 ? '#e8413c' : '#ffffff'; ln(1.3);
+        c.beginPath(); c.moveTo(ca * r * 0.72 - sa * 3.2 * S, sa * r * 0.72 + ca * 3.2 * S); c.lineTo(ca * r * 1.12, sa * r * 1.12); c.lineTo(ca * r * 0.72 + sa * 3.2 * S, sa * r * 0.72 - ca * 3.2 * S); c.closePath(); c.fill(); c.stroke();
+      }
+    }
+    if (layer === 'face' && sub === 'gamb') { // green dealer's visor
+      clipBody(); c.fillStyle = '#1f3a2a'; c.fillRect(-r, -r * 0.72, r * 2, r * 0.16); c.restore();
+      c.globalAlpha = 0.8; c.fillStyle = '#3ccf78'; ln(1.6);
+      c.beginPath(); c.ellipse(face * r * 0.45, -r * 0.6, r * 0.62, r * 0.14, face * 0.12, 0, TAU); c.fill(); c.globalAlpha = 1; c.stroke();
+      c.fillStyle = '#ffffff'; ln(1.2); c.save(); c.translate(-face * r * 0.85, r * 0.55); c.rotate(0.3); c.fillRect(-3.5 * S, -3.5 * S, 7 * S, 7 * S); c.strokeRect(-3.5 * S, -3.5 * S, 7 * S, 7 * S);
+      c.fillStyle = INK; for (const [dx, dy] of [[-1.6, -1.6], [0, 0], [1.6, 1.6]]) { c.beginPath(); c.arc(dx * S, dy * S, 0.8 * S, 0, TAU); c.fill(); } c.restore();
     }
     if (layer === 'body' || layer === 'face') {
       if (sub === 'sabo' && layer === 'face') { // goggles pushed up + a vial
@@ -1323,7 +1423,7 @@ function drawGear(c, layer, b, r, color, aim, t) {
       }
     }
   } else if (b.c === 'arc') {
-    const glowC = sub === 'hex' ? '#c06bff' : sub === 'storm' ? '#9be8ff' : '#4fe0c0';
+    const glowC = ARC_GLOW[sub] || '#4fe0c0';
     const orbit = (front) => { // little motes circling the body; the front half is drawn over it
       for (let k = 0; k < 3; k++) {
         const a = t * 2.2 + k * TAU / 3, z = Math.sin(a);
@@ -1334,11 +1434,29 @@ function drawGear(c, layer, b, r, color, aim, t) {
       }
     };
     if (layer === 'back') orbit(false);
+    if (layer === 'back' && sub === 'cryo') { // ice crown
+      for (const [a, L] of [[-2.2, 1.35], [-1.57, 1.6], [-0.94, 1.35]]) {
+        const ca = Math.cos(a), sa = Math.sin(a); c.fillStyle = '#bfefff'; ln(1.6);
+        c.beginPath(); c.moveTo(ca * r * 0.8 - sa * 4 * S, sa * r * 0.8 + ca * 4 * S); c.lineTo(ca * r * L, sa * r * L); c.lineTo(ca * r * 0.8 + sa * 4 * S, sa * r * 0.8 - ca * 4 * S); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.arc(ca * r * 1.05, sa * r * 1.05, 1.2 * S, 0, TAU); c.fill();
+      }
+    }
+    if (layer === 'body' && sub === 'cryo') { // icicles dripping off the bottom
+      c.fillStyle = '#dff7ff'; ln(1.4);
+      for (const [x, L] of [[-0.45, 7], [-0.12, 10], [0.25, 8], [0.55, 5]]) { const yy = Math.sqrt(1 - x * x) * r * 0.93; c.beginPath(); c.moveTo((x - 0.09) * r, yy); c.lineTo(x * r, yy + L * S * (1 + 0.08 * Math.sin(t * 3 + x * 9))); c.lineTo((x + 0.09) * r, yy); c.closePath(); c.fill(); c.stroke(); }
+    }
     if (layer === 'face') {
       if (sub === 'hex') { // third eye
         const cx = fx * 0.7, cy = -r * 0.58;
         c.fillStyle = '#fff'; ln(1.6); c.beginPath(); c.ellipse(cx, cy, 4.6 * S, 3.4 * S * (0.6 + 0.4 * Math.abs(Math.sin(t * 1.3))), 0, 0, TAU); c.fill(); c.stroke();
         c.fillStyle = '#c06bff'; c.beginPath(); c.arc(cx + Math.cos(aim) * 1.2 * S, cy, 1.9 * S, 0, TAU); c.fill();
+      } else if (sub === 'chrono') { // a ticking clock on the forehead
+        const cx = fx * 0.7, cy = -r * 0.58;
+        c.fillStyle = '#fff6dc'; ln(1.6); c.beginPath(); c.arc(cx, cy, 5 * S, 0, TAU); c.fill(); c.stroke();
+        c.strokeStyle = INK; c.lineWidth = Math.max(1, 1.1 * S);
+        const m = t * 2.4, h = t * 0.2;
+        c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(m) * 3.8 * S, cy + Math.sin(m) * 3.8 * S); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(h) * 2.4 * S, cy + Math.sin(h) * 2.4 * S); c.stroke();
+        c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(cx, cy - 6.3 * S, 1.4 * S, 0, TAU); c.fill();
       } else if (sub === 'storm') { // lightning mark and crackles
         c.fillStyle = '#ffe14d'; ln(1.4); c.beginPath(); const cx = fx * 0.7, cy = -r * 0.6;
         c.moveTo(cx + 1 * S, cy - 5 * S); c.lineTo(cx - 3 * S, cy + 1 * S); c.lineTo(cx, cy + 1 * S); c.lineTo(cx - 1.5 * S, cy + 6 * S); c.lineTo(cx + 3.5 * S, cy - 1 * S); c.lineTo(cx + 0.5 * S, cy - 1 * S); c.closePath(); c.fill(); c.stroke();
@@ -1360,21 +1478,21 @@ function drawGun(c, b, gl, gw, color, shots, t = G.time) {
   c.fillStyle = '#231d2b';
   if (cls === 'gun') {
     rr(0, -gw / 2 + 1, gl, gw - 2, 2); c.fill();
-    c.fillStyle = sub === 'desp' ? '#c9632e' : '#ffd23f'; c.beginPath(); c.arc(5, 0, gw * 0.62, 0, TAU); c.fill(); c.strokeStyle = '#231d2b'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = GUN_DRUM[sub] || '#ffd23f'; c.beginPath(); c.arc(5, 0, gw * 0.62, 0, TAU); c.fill(); c.strokeStyle = '#231d2b'; c.lineWidth = 2; c.stroke();
     c.fillStyle = '#7a4a25'; c.beginPath(); c.moveTo(-1, 0); c.lineTo(-6, gw * 1.2); c.lineTo(1, gw * 1.2); c.lineTo(5, 0); c.closePath(); c.fill();
     if (sub === 'sharp') { c.fillStyle = '#231d2b'; rr(gl * 0.3, -gw / 2 - 5, gl * 0.45, 4, 2); c.fill(); c.fillStyle = '#ff4d4d'; c.fillRect(gl * 0.3 + gl * 0.45 - 2, -gw / 2 - 4, 2, 2); }
   } else if (cls === 'bru') {
     const w = gw * 1.35; rr(0, -w / 2, gl * 0.95, w, 4); c.fill();
     c.fillStyle = '#5d6474'; rr(gl * 0.95 - 3, -w / 2 - 3, 7, w + 6, 2); c.fill();
-    c.fillStyle = sub === 'bers' ? '#d8203a' : color; c.fillRect(4, -w / 2 + 2, gl * 0.35, 3);
+    c.fillStyle = sub === 'bers' || sub === 'brawl' ? '#d8203a' : sub === 'thorn' ? '#4a8a3a' : color; c.fillRect(4, -w / 2 + 2, gl * 0.35, 3);
   } else if (cls === 'tri') {
     rr(0, -gw * 0.3, gl * 1.05, gw * 0.6, 2); c.fill();
-    c.strokeStyle = sub === 'sabo' ? '#3f8a3a' : '#6c48c9'; c.lineWidth = 3;
+    c.strokeStyle = TRI_SCARF[sub] || '#6c48c9'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(gl * 0.55, -gw * 1.4); c.quadraticCurveTo(gl * 0.85, 0, gl * 0.55, gw * 1.4); c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(gl * 0.55, -gw * 1.4); c.lineTo(gl * 0.35, 0); c.lineTo(gl * 0.55, gw * 1.4); c.stroke();
     if (sub === 'sabo') { c.fillStyle = '#8dff5a'; c.beginPath(); c.arc(gl * 1.05, 0, 2.5, 0, TAU); c.fill(); }
   } else if (cls === 'arc') {
-    const glowC = sub === 'hex' ? '#c06bff' : sub === 'storm' ? '#9be8ff' : '#4fe0c0';
+    const glowC = ARC_GLOW[sub] || '#4fe0c0';
     c.fillStyle = '#6b4226'; rr(0, -2.5, gl * 0.95, 5, 2.5); c.fill();
     c.globalAlpha = 0.3 + 0.15 * Math.sin(t * 6); c.fillStyle = glowC; c.beginPath(); c.arc(gl, 0, 8, 0, TAU); c.fill(); c.globalAlpha = 1;
     c.fillStyle = glowC; c.beginPath(); c.arc(gl, 0, 4.5, 0, TAU); c.fill();
@@ -1491,6 +1609,21 @@ function drawPlayer(p, dt) {
   const blink = p.blinkAnim > 0;
   drawBlob(ctx, 0, 0, r, p.color, p.hat, p.aim, G.time, { sqx, sqy, flash: p.hitFlash, hurt: p.hitFlash, blink, angry: p.gunKick > 0.3 || p.blockT > 0, build: p.build });
   drawPerksFront(p);
+  // bubble shields (one ring per bubble) and stun stars
+  if (p.bubble > 0 && p.alive) {
+    for (let k = 0; k < p.bubble; k++) {
+      const rr = r + 9 + k * 6;
+      ctx.globalAlpha = 0.16; ctx.fillStyle = '#bff6ff'; if (!k) { ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.fill(); }
+      ctx.globalAlpha = 0.75; ctx.strokeStyle = k ? '#ff9ef0' : '#bff6ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, rr + Math.sin(G.time * 4 + k) * 1.5, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-rr * 0.5, -rr * 0.55, 2.5, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  p.stunFx = Math.max(0, (p.stunFx || 0) - dt);
+  if (p.stunFx > 0) {
+    ctx.font = `14px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let k = 0; k < 3; k++) { const a = G.time * 7 + k * TAU / 3; ctx.fillStyle = '#ffe14d'; ctx.fillText('★', Math.cos(a) * r * 0.9, -r - 6 + Math.sin(a) * 5); }
+  }
   // shield
   if (p.blockT > 0 || p.blockFlash > 0) {
     const a = Math.max(p.blockT > 0 ? 1 : 0, p.blockFlash);

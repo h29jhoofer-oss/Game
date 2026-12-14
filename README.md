@@ -60,7 +60,13 @@ in view.
 boards that crack and fall a moment after you step on them (they grow back), spike strips, and
 spiked flails that swing or spin on a chain. Hazards hurt everyone, so knock people into them.
 
-**Legendary cards.** About one hand in eight holds a Legendary card, with no downside:
+**Cards.** There are 91 cards. Besides the classics (more bullets, bounces, explosions, poison,
+homing, lifesteal) there are piercing rounds, snaking bullets, bullets that speed up or snowball
+bigger in flight, bank shots that hit harder with every bounce, execute damage on weakened enemies,
+stuns, bubble shields that eat a hit each round, thorns that hurt whoever shoots you, heals on
+knockouts, rocket-jumping recoil and dash blocks.
+
+**Legendary cards.** About one hand in nine holds a Legendary card, with no downside:
 
 | Card | Power |
 |---|---|
@@ -71,13 +77,19 @@ spiked flails that swing or spin on a chain. Hazards hurt everyone, so knock peo
 | 🛸 War Drone | a drone circles you and shoots on its own |
 | ♾️ Infinity Gun | infinite ammo, much faster fire |
 | ☀️ Supernova | blocking sets off a huge nova and heals you |
+| ⚡ Railgun | bullets pierce three players, much faster and harder |
+| 🐉 Hydra | more bullets that split into five on walls and bounce |
+| 🦇 Vampire Lord | heal 60% of damage dealt, knockouts heal you fully |
+| 🔰 Aegis | three bubble shields each round, thorns and armor |
+| 🏎️ Overdrive | speed, air jumps, a dash block and faster fire |
+| 🌨️ Blizzard | freezing explosions that slow and stun |
 
 Gamepads work too. Winning earns XP, and levelling up unlocks hats.
 
 **Skill tree** (🌳 button on the menu). Every level you gain gives skill points equal to your win
 streak, from ×1 up to ×5, so a 4-win streak turns one level into 4 points. Profiles from before the
 tree get one point per level they already had. Pick one of four classes (free); spend 4 points in
-its tree to unlock its two subclasses, and choosing one costs 2 more. Reset any time to get every
+its tree to unlock its four subclasses, and choosing one costs 2 more. Reset any time to get every
 point back. Your build goes with you into online matches, and it changes how your scrapper looks:
 each class has its own gear and weapon (revolver and bandolier, armor and hand cannon, mask, scarf and
 crossbow, or orbiting motes and a wand), and each subclass adds something more, like the
@@ -85,10 +97,10 @@ Sharpshooter's monocle scope, the Phantom's hood and ghostly tail, or the Hexer'
 
 | Class | Strengths | Weaknesses | Subclasses |
 |---|---|---|---|
-| 🎯 Gunslinger | fire rate, bullet speed | less HP | 🔭 Sharpshooter (critical hits) · 🤠 Desperado (extra bullet per shot) |
-| 🛡️ Bruiser | +30% HP, armor | slower, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) |
-| 🌀 Trickster | speed, extra air jump | −20% HP | 👻 Phantom (blink, dodge) · 🧪 Saboteur (poison, slow) |
-| ✨ Arcanist | bounces, homing | less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) |
+| 🎯 Gunslinger | fire rate, bullet speed | less HP | 🔭 Sharpshooter (critical hits) · 🤠 Desperado (extra bullet per shot) · ⭐ Bounty Hunter (execute) · 🃏 Trick Shot (bank shots) |
+| 🛡️ Bruiser | +30% HP, armor | slower, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) · 🥊 Brawler (dash and ram) · 🌵 Thornback (thorns) |
+| 🌀 Trickster | speed, extra air jump | −20% HP | 👻 Phantom (blink, dodge) · 🧪 Saboteur (poison, slow) · 🤸 Acrobat (air damage, rocket jumps) · 🎲 Gambler (crits and dodges) |
+| ✨ Arcanist | bounces, homing | less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) · ❄️ Cryomancer (slow and stun) · ⏳ Chronomancer (accelerating bullets, quick blocks) |
 
 Online play uses WebRTC through [PeerJS](https://peerjs.com) (MIT, bundled in `scrappers/`) and its
 free public matchmaking server. Some school or office networks block that. When the direct link
