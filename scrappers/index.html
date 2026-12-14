@@ -240,6 +240,7 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .sk-info h3 { font-family: var(--font); font-weight: 400; font-size: 30px; margin: 0; color: var(--cc); }
 .sk-info .tg { font-size: 13px; font-weight: 700; opacity: .8; margin: 2px 0 8px; }
 .sk-info .sub-tag { margin-top: 12px; font-family: var(--font); font-size: 22px; }
+.sk-info .sub-tag + .sub-tag { margin-top: 2px; font-size: 17px; opacity: .85; }
 .sk-info .hint { margin-top: auto; font-size: 12px; font-weight: 700; opacity: .6; }
 .sk-main { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .sk-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
@@ -298,6 +299,11 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .sk-sub .sk-node .nn { grid-area: n; font-size: 14px; }
 .sk-sub .sk-node .nd { grid-area: d; font-size: 11px; min-height: 0; }
 .sk-sub .sk-node .pips { grid-area: p; margin: 0; gap: 3px; }
+.sk-stats { margin-top: 6px; gap: 5px; font-size: 11.5px; }
+.sk-stats span { padding: 3px 8px; border-radius: 8px; }
+.sk-sub { gap: 5px; }
+.sk-sub .sk-row { gap: 5px; }
+.sk-sub .sk-node { padding: 4px 8px 5px; }
 .sk-sub .sk-node .pips i { width: 9px; height: 9px; }
 .sk-sub .sk-node.can:hover { transform: translateX(3px) scale(1.03); }
 .sk-sub .sk-node.can::after, .sk-sub .sk-node.maxed::after { top: -8px; right: auto; left: -6px; font-size: 10px; padding: 0 5px 1px; }

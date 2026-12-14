@@ -1,7 +1,8 @@
 // Skill tree: pick one of four classes, spend points on its skills, and once you have put
 // SUB_UNLOCK points into the class, pick one of its four subclasses (SUB_COST points) for a
 // signature power and more skills. Points come from levelling up, multiplied by your win streak
-// (up to x5). A build is { c: class id, s: subclass id or '', n: { skill id: rank } } and is sent
+// (up to x5). Max out a subclass and you can take another. A build is { c: class id, s: subclass
+// id or '', x: [extra subclass ids], n: { skill id: rank } } and is sent
 // with your profile, so in online matches everyone computes the same stats for you.
 const SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5;
 
@@ -403,21 +404,37 @@ const CLASSES = [
 ];
 const CLASS_BY_ID = Object.fromEntries(CLASSES.map(c => [c.id, c]));
 
-// keep only known classes, subclasses and ranks (builds arrive from other players online)
+// keep only known classes, subclasses and ranks (builds arrive from other players online).
+// s is your first subclass (it sets your look); x lists extra subclasses, each taken once
+// every subclass you already have is maxed out.
 function cleanBuild(b) {
   const c = b && CLASS_BY_ID[b.c]; if (!c) return null;
   const sub = c.subs.find(x => x.id === b.s);
+  const x = sub ? [...new Set(Array.isArray(b.x) ? b.x : [])].filter(id => id !== sub.id && c.subs.some(sb => sb.id === id)) : [];
+  const subs = sub ? [sub, ...x.map(id => c.subs.find(sb => sb.id === id))] : [];
   const n = {};
-  for (const node of c.nodes.concat(sub ? sub.nodes : [])) {
+  for (const node of c.nodes.concat(...subs.map(sb => sb.nodes))) {
     const r = Math.max(0, Math.min(node.max, Math.floor((b.n || {})[node.id] || 0)));
     if (r) n[node.id] = r;
   }
-  return { c: c.id, s: sub ? sub.id : '', n };
+  return { c: c.id, s: sub ? sub.id : '', x, n };
 }
-// points spent: 1 per rank, plus the subclass
+// the subclasses a build has, first one first
+function subsOf(b) {
+  const c = b && CLASS_BY_ID[b.c]; if (!c || !b.s) return [];
+  return [b.s, ...(b.x || [])].map(id => c.subs.find(sb => sb.id === id)).filter(Boolean);
+}
+function subMaxed(b, sub) { return sub.nodes.every(node => ((b.n || {})[node.id] || 0) >= node.max); }
+// may this build take another subclass? (the first needs SUB_UNLOCK class points; more need every one maxed)
+function canAddSub(b) {
+  const c = b && CLASS_BY_ID[b.c]; if (!c || classPoints(b) < SUB_UNLOCK) return false;
+  const have = subsOf(b);
+  return have.length < c.subs.length && have.every(sb => subMaxed(b, sb));
+}
+// points spent: 1 per rank, plus each subclass
 function buildSpent(b) {
   if (!b) return 0;
-  return Object.values(b.n || {}).reduce((a, r) => a + r, 0) + (b.s ? SUB_COST : 0);
+  return Object.values(b.n || {}).reduce((a, r) => a + r, 0) + subsOf(b).length * SUB_COST;
 }
 function classPoints(b) {
   const c = b && CLASS_BY_ID[b.c]; if (!c) return 0;
@@ -428,11 +445,10 @@ function applyBuild(s, b) {
   const c = CLASS_BY_ID[b.c];
   c.base(s);
   for (const node of c.nodes) if (b.n[node.id]) node.fx(s, b.n[node.id]);
-  const sub = c.subs.find(x => x.id === b.s);
-  if (sub) { sub.sig.fx(s); for (const node of sub.nodes) if (b.n[node.id]) node.fx(s, b.n[node.id]); }
+  for (const sub of subsOf(b)) { sub.sig.fx(s); for (const node of sub.nodes) if (b.n[node.id]) node.fx(s, b.n[node.id]); }
 }
 function buildLabel(b) {
   b = cleanBuild(b); if (!b) return '';
-  const c = CLASS_BY_ID[b.c], sub = c.subs.find(x => x.id === b.s);
-  return sub ? sub.icon + ' ' + sub.name : c.icon + ' ' + c.name;
+  const c = CLASS_BY_ID[b.c], subs = subsOf(b);
+  return subs.length ? subs[0].icon + ' ' + subs[0].name + (subs.length > 1 ? ' +' + (subs.length - 1) : '') : c.icon + ' ' + c.name;
 }
