@@ -777,7 +777,7 @@ function applyAoe(ev) {
     for (let k = 0; k < 4; k++) ring(ev.x, ev.y, 10, ev.r * (0.6 + k * 0.17), ['#ffffff', '#ffd23f', '#ff9a2e', o ? o.color : '#fff'][k], 0.45 + k * 0.1, 12 - k * 2);
     burst(ev.x, ev.y, 60, ['#ffffff', '#ffd23f', '#ff9a2e'], 1600, { type: 'spark', lmin: 0.2, lmax: 0.5 });
     burst(ev.x, ev.y, 30, ['#ffd23f', '#ff6a2a'], 700, { type: 'fire', smin: 8, smax: 16, lmin: 0.3, lmax: 0.7, drag: 0.88 });
-    flash(0.5, '#fff3c4'); shake(16); sfx('nova');
+    if (ev.nv === 2) { flash(0.22, '#fff3c4'); shake(8); sfx('nova'); } else { flash(0.5, '#fff3c4'); shake(16); sfx('nova'); }
   }
   ring(ev.x, ev.y, 20, ev.r, o ? o.color : '#fff', 0.4, 10);
   ring(ev.x, ev.y, 10, ev.r * 0.7, '#ffffff', 0.3, 4);
@@ -814,6 +814,9 @@ function doBlock(p) {
   if (s.nova) {
     p.hp = Math.min(s.maxhp, p.hp + 25);
     const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 320, d: 50 * s.nova, kb: 1450, nv: 1 }; send(ev); applyAoe(ev);
+  }
+  if (s.blockBlast && !s.nova) { // Guardian's Shield Burst: a smaller supernova
+    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 250, d: s.blockBlast, kb: 1150, nv: 2 }; send(ev); applyAoe(ev);
   }
   if (s.shock) { const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 170, d: 30 * s.shock, kb: 950 }; send(ev); applyAoe(ev); }
 }
@@ -1309,8 +1312,124 @@ function star(c, x, y, R, n = 5) {
   for (let k = 0; k < n * 2; k++) { const a = -Math.PI / 2 + k * Math.PI / n, q = k % 2 ? R * 0.45 : R; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
   c.closePath();
 }
+// gear for the Engineer, Medic, Ninja and Grenadier
+const NIN_BAND = { shadow: '#1a1626', shuri: '#e8413c', ronin: '#f3ead8', wind: '#7fd6ff' };
+function drawGearMore(c, layer, b, r, color, aim, t) {
+  const S = r / 20, sub = b.s, face = Math.cos(aim) >= 0 ? 1 : -1;
+  const fx = Math.cos(aim) * r * 0.22, fy = Math.sin(aim) * r * 0.16, ex = r * 0.3, ey = -r * 0.12, er = r * 0.24;
+  const ln = w => { c.lineWidth = Math.max(1.5, w * S); c.strokeStyle = INK; };
+  const clipBody = () => { c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip(); };
+  const poly = pts => { c.beginPath(); pts.forEach(([x, y], k) => k ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); };
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  if (b.c === 'eng') {
+    if (layer === 'back') {
+      if (sub === 'mech') { // a cog turning behind the shoulder
+        c.save(); c.translate(-face * r * 0.98, -r * 0.62); c.rotate(t * 2 * face); c.fillStyle = '#9aa3b5'; ln(1.6);
+        c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * TAU / 16, q = k % 2 ? 6.5 * S : 9 * S; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#5d6474'; c.beginPath(); c.arc(0, 0, 2.6 * S, 0, TAU); c.fill(); c.restore();
+      }
+      if (sub === 'smith') { // ammo crate on the back
+        c.save(); c.translate(-face * r * 1.08, r * 0.1); c.rotate(-face * 0.2); c.fillStyle = '#6b7a3a'; ln(1.6); c.fillRect(-7 * S, -6 * S, 14 * S, 12 * S); c.strokeRect(-7 * S, -6 * S, 14 * S, 12 * S);
+        c.fillStyle = '#ffd23f'; for (const k of [-4, 0, 4]) c.fillRect((k - 1.2) * S, -10 * S, 2.4 * S, 5 * S); c.restore();
+      }
+      if (sub === 'tesla') { // a coil on the back
+        const bx = -face * r * 0.7; c.fillStyle = '#c9632e'; ln(1.3);
+        for (let k = 0; k < 4; k++) { c.beginPath(); c.ellipse(bx, -r * 0.7 - k * 3.4 * S, 4.5 * S - k * 0.6 * S, 1.6 * S, 0, 0, TAU); c.fill(); c.stroke(); }
+        c.fillStyle = '#bfefff'; c.beginPath(); c.arc(bx, -r * 0.7 - 15 * S, 3.4 * S, 0, TAU); c.fill(); c.stroke();
+        if ((t * 9 | 0) % 3 === 0) { c.strokeStyle = '#9be8ff'; c.lineWidth = 1.5 * S; c.beginPath(); let px = bx, py = -r * 0.7 - 15 * S; c.moveTo(px, py); for (let k = 0; k < 3; k++) { px += (k % 2 ? 3 : -3) * S - face * 2 * S; py -= 4 * S; c.lineTo(px, py); } c.stroke(); }
+      }
+      if (sub === 'fort') { // shield generator backpack
+        c.save(); c.translate(-face * r * 1.08, -r * 0.1); c.fillStyle = '#5d6474'; ln(1.6); c.fillRect(-6 * S, -9 * S, 12 * S, 18 * S); c.strokeRect(-6 * S, -9 * S, 12 * S, 18 * S);
+        c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 5); c.fillStyle = '#5ce1ff'; c.beginPath(); c.arc(0, -2 * S, 3.2 * S, 0, TAU); c.fill(); c.globalAlpha = 1; c.restore();
+      }
+    }
+    if (layer === 'body') { // tool belt with a buckle
+      clipBody(); c.fillStyle = '#6b4a2a'; c.fillRect(-r, r * 0.48, r * 2, r * 0.17); c.fillStyle = '#ffd23f'; c.fillRect(-3 * S, r * 0.48 - 0.5 * S, 6 * S, r * 0.17 + S); c.restore();
+    }
+    if (layer === 'face') { // wrench hanging from the belt
+      c.save(); c.translate(-face * r * 0.62, r * 0.62); c.rotate(face * 0.35); c.strokeStyle = '#c8ccd6'; c.lineWidth = 3 * S; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 9 * S); c.stroke();
+      c.lineWidth = 2.4 * S; c.beginPath(); c.arc(0, 11 * S, 2.8 * S, -0.6, Math.PI + 0.6); c.stroke(); c.restore();
+    }
+  } else if (b.c === 'med') {
+    if (layer === 'back') {
+      if (sub === 'angel') { // little wings
+        for (const k of [-1, 1]) { c.save(); c.translate(k * r * 0.85, -r * 0.2); c.rotate(k * (0.5 + Math.sin(t * 8) * 0.25)); c.fillStyle = '#ffffff'; ln(1.6); c.beginPath(); c.ellipse(k * 6 * S, 0, 9 * S, 5 * S, 0, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.moveTo(k * 2 * S, 2 * S); c.lineTo(k * 10 * S, 2 * S); c.stroke(); c.restore(); }
+      }
+      if (sub === 'hemo') { // tall vampire collar
+        for (const k of [-1, 1]) { c.fillStyle = '#7a1020'; ln(1.6); poly([[k * r * 0.35, r * 0.2], [k * r * 1.15, -r * 0.55], [k * r * 0.9, r * 0.55]]); c.fill(); c.stroke(); }
+      }
+    }
+    if (layer === 'body') { // red cross badge
+      const bx = -face * r * 0.45, by = r * 0.5; c.fillStyle = '#ffffff'; ln(1.4); c.beginPath(); c.arc(bx, by, 5.5 * S, 0, TAU); c.fill(); c.stroke();
+      c.fillStyle = '#e8413c'; c.fillRect(bx - 1.2 * S, by - 3.6 * S, 2.4 * S, 7.2 * S); c.fillRect(bx - 3.6 * S, by - 1.2 * S, 7.2 * S, 2.4 * S);
+    }
+    if (layer === 'face') {
+      if (sub === 'field') { // stethoscope around the neck
+        c.strokeStyle = '#5d6474'; c.lineWidth = 2 * S; c.beginPath(); c.moveTo(-r * 0.62, r * 0.45); c.quadraticCurveTo(0, r * 1.05, r * 0.62, r * 0.45); c.moveTo(face * r * 0.3, r * 0.78); c.quadraticCurveTo(face * r * 0.5, r * 1.05, face * r * 0.75, r * 0.95); c.stroke();
+        c.fillStyle = '#c8ccd6'; ln(1.2); c.beginPath(); c.arc(face * r * 0.78, r * 0.95, 3 * S, 0, TAU); c.fill(); c.stroke();
+      }
+      if (sub === 'plague') { // goggle rims and a long beak
+        for (const k of [-1, 1]) { c.strokeStyle = '#2b2530'; c.lineWidth = 2.4 * S; c.beginPath(); c.arc(fx + k * ex, fy + ey, er * 1.25, 0, TAU); c.stroke(); }
+        c.fillStyle = '#2b2530'; ln(1.4); poly([[fx - face * 0.05 * r, fy + 0.02 * r], [fx + face * r * 1.6, fy + r * 0.42], [fx - face * 0.05 * r, fy + r * 0.38]]); c.fill(); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.2 * S; c.beginPath(); c.moveTo(fx + face * 0.1 * r, fy + 0.1 * r); c.lineTo(fx + face * r * 1.2, fy + r * 0.35); c.stroke();
+      }
+      if (sub === 'hemo') { // fangs
+        c.fillStyle = '#ffffff'; ln(1); for (const k of [-1, 1]) { poly([[fx + k * 3.2 * S - 1.4 * S, fy + r * 0.27], [fx + k * 3.2 * S, fy + r * 0.27 + 4.5 * S], [fx + k * 3.2 * S + 1.4 * S, fy + r * 0.27]]); c.fill(); c.stroke(); }
+      }
+      if (sub === 'angel') { c.fillStyle = '#ffe680'; for (let k = 0; k < 3; k++) { const a = t * 3 + k * TAU / 3; star(c, Math.cos(a) * r * 1.15, Math.sin(a) * r * 0.4 - r * 0.2, 2.6 * S, 4); c.fill(); } }
+    }
+  } else if (b.c === 'nin') {
+    const band = NIN_BAND[sub] || '#2a2440';
+    if (layer === 'back') {
+      // headband tails
+      c.strokeStyle = band; c.lineWidth = 3.4 * S; const L = sub === 'wind' ? 8 : 4;
+      for (const k of [0, 1]) { c.beginPath(); c.moveTo(-face * r * 0.85, -r * 0.58); for (let j = 1; j <= L; j++) c.lineTo(-face * (r * 0.85 + j * 5 * S), -r * 0.58 + (k * 4 + j * 1.2 + Math.sin(t * 11 - j + k) * 2.2) * S); c.stroke(); }
+      if (sub === 'shadow') for (let k = 0; k < 4; k++) { const ph = (t * 0.7 + k / 4) % 1; c.globalAlpha = 0.35 * (1 - ph); c.fillStyle = '#8a84a0'; c.beginPath(); c.arc((k - 1.5) * 9 * S, r * (0.8 - ph * 0.9), (4 + ph * 6) * S, 0, TAU); c.fill(); } c.globalAlpha = 1;
+      if (sub === 'ronin') { // katana across the back
+        c.save(); c.rotate(-face * 0.85 + (face > 0 ? Math.PI : 0)); c.fillStyle = '#c8ccd6'; c.fillRect(-r * 1.45, -1.6 * S, r * 1.3, 3.2 * S);
+        c.fillStyle = '#ffd23f'; c.fillRect(-r * 0.2, -3.5 * S, 2 * S, 7 * S); c.fillStyle = '#2b2530'; c.fillRect(-r * 0.18 + 2 * S, -2 * S, r * 0.75, 4 * S); c.restore();
+      }
+      if (sub === 'wind') { c.strokeStyle = 'rgba(191,239,255,.7)'; c.lineWidth = 1.6 * S; for (let k = 0; k < 3; k++) { const y = (-6 + k * 8) * S, o = (t * 60 + k * 17) % 30; c.beginPath(); c.arc(-face * (r + o * S * 0.4), y, 4 * S, 0, Math.PI * 1.4); c.stroke(); } }
+    }
+    if (layer === 'body') { clipBody(); c.fillStyle = band; c.fillRect(-r, -r * 0.7, r * 2, r * 0.17); c.restore(); }
+    if (layer === 'face') {
+      clipBody(); // cloth mask over the lower face
+      c.fillStyle = sub === 'ronin' ? '#3a2a20' : '#2a2440'; c.beginPath(); c.moveTo(-r, fy + r * 0.2); c.quadraticCurveTo(fx, fy + r * 0.13, r, fy + r * 0.2); c.lineTo(r, r); c.lineTo(-r, r); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.15)'; c.lineWidth = 1.2 * S; c.beginPath(); c.moveTo(fx - 4 * S, fy + r * 0.3); c.lineTo(fx + 4 * S, fy + r * 0.32); c.stroke(); c.restore();
+      if (sub === 'shuri') { c.save(); c.translate(face * r * 0.55, -r * 0.62); c.rotate(t * 1.5); c.fillStyle = '#c8ccd6'; ln(1.2); star(c, 0, 0, 5 * S, 4); c.fill(); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(0, 0, 1 * S, 0, TAU); c.fill(); c.restore(); }
+    }
+  } else if (b.c === 'gre') {
+    if (layer === 'back') {
+      if (sub === 'bomb') { // lit fuse
+        c.strokeStyle = '#5a4030'; c.lineWidth = 2.2 * S; c.beginPath(); c.moveTo(0, -r * 0.9); c.quadraticCurveTo(face * 4 * S, -r * 1.2, face * 7 * S, -r * 1.35); c.stroke();
+        c.fillStyle = (t * 12 | 0) % 2 ? '#ffd23f' : '#ff6a2a'; star(c, face * 7 * S, -r * 1.35, (3 + ((t * 12 | 0) % 2)) * S, 6); c.fill();
+      }
+      if (sub === 'rocket') { // jetpack
+        for (const k of [-1, 1]) {
+          const x = -face * r * 1.02 + k * 4.5 * S; c.fillStyle = '#9aa3b5'; ln(1.4); c.beginPath(); c.roundRect ? c.roundRect(x - 3.5 * S, -r * 0.55, 7 * S, r * 1.05, 3 * S) : c.rect(x - 3.5 * S, -r * 0.55, 7 * S, r * 1.05); c.fill(); c.stroke();
+          c.fillStyle = (t * 14 | 0) % 2 ? '#ffb02e' : '#ff6a2a'; poly([[x - 2.5 * S, r * 0.5], [x, r * 0.5 + (7 + Math.sin(t * 30 + k) * 2) * S], [x + 2.5 * S, r * 0.5]]); c.fill();
+        }
+      }
+    }
+    if (layer === 'body' && sub === 'clust') { clipBody(); c.strokeStyle = '#4a5a2a'; c.lineWidth = 5 * S; c.beginPath(); c.moveTo(-r, -r); c.lineTo(r, r); c.moveTo(r, -r); c.lineTo(-r, r); c.stroke(); c.restore(); }
+    if (layer === 'face') {
+      for (const k of [-1, 1]) { // grenades hanging off the belt
+        const gx = k * r * 0.72, gy = r * 0.72; c.fillStyle = '#5d7a2a'; ln(1.4); c.beginPath(); c.ellipse(gx, gy, 3.8 * S, 4.6 * S, 0, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = '#9aa3b5'; c.fillRect(gx - 1.6 * S, gy - 6.6 * S, 3.2 * S, 2.4 * S); c.strokeStyle = '#c8ccd6'; c.lineWidth = 1.1 * S; c.beginPath(); c.arc(gx + 2.6 * S, gy - 5.6 * S, 1.6 * S, 0, TAU); c.stroke();
+      }
+      if (sub === 'demo') { // miner's headlamp
+        clipBody(); c.fillStyle = '#3a3540'; c.fillRect(-r, -r * 0.7, r * 2, r * 0.15); c.restore();
+        const lx = fx * 0.8 + face * r * 0.2, ly = -r * 0.62;
+        c.globalAlpha = 0.14; c.fillStyle = '#fff3b0'; poly([[lx, ly], [lx + face * r * 1.3, ly - r * 0.28], [lx + face * r * 1.3, ly + r * 0.28]]); c.fill(); c.globalAlpha = 1;
+        c.fillStyle = '#ffe14d'; ln(1.4); c.beginPath(); c.arc(lx, ly, 3.4 * S, 0, TAU); c.fill(); c.stroke();
+      }
+    }
+  }
+  c.restore();
+}
 function drawGear(c, layer, b, r, color, aim, t) {
   if (!b || !b.c) return;
+  if (b.c === 'eng' || b.c === 'med' || b.c === 'nin' || b.c === 'gre') { drawGearMore(c, layer, b, r, color, aim, t); return; }
   const S = r / 20, sub = b.s, face = Math.cos(aim) >= 0 ? 1 : -1;
   const fx = Math.cos(aim) * r * 0.22, fy = Math.sin(aim) * r * 0.16, ex = r * 0.3, ey = -r * 0.12, er = r * 0.24;
   const ln = w => { c.lineWidth = Math.max(1.5, w * S); c.strokeStyle = INK; };
@@ -1491,6 +1610,25 @@ function drawGun(c, b, gl, gw, color, shots, t = G.time) {
     c.beginPath(); c.moveTo(gl * 0.55, -gw * 1.4); c.quadraticCurveTo(gl * 0.85, 0, gl * 0.55, gw * 1.4); c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(gl * 0.55, -gw * 1.4); c.lineTo(gl * 0.35, 0); c.lineTo(gl * 0.55, gw * 1.4); c.stroke();
     if (sub === 'sabo') { c.fillStyle = '#8dff5a'; c.beginPath(); c.arc(gl * 1.05, 0, 2.5, 0, TAU); c.fill(); }
+  } else if (cls === 'eng') { // riveter
+    rr(-2, -gw * 0.6, gl * 0.7, gw * 1.2, 3); c.fill(); rr(gl * 0.6, -gw * 0.3, gl * 0.4, gw * 0.6, 2); c.fill();
+    c.fillStyle = '#ffd23f'; c.fillRect(2, -gw * 0.6 + 2, gl * 0.55, 3); c.fillStyle = '#231d2b'; for (let k = 0; k < 3; k++) c.fillRect(5 + k * 6, -gw * 0.6 + 2, 3, 3);
+    if (sub === 'tesla') { c.fillStyle = '#9be8ff'; c.beginPath(); c.arc(gl, 0, 2.5, 0, TAU); c.fill(); }
+    return;
+  } else if (cls === 'med') { // syringe
+    c.fillStyle = 'rgba(255,255,255,.85)'; rr(0, -gw * 0.4, gl * 0.8, gw * 0.8, 2); c.fill();
+    c.fillStyle = sub === 'plague' ? '#8dff5a' : sub === 'hemo' ? '#d8203a' : '#ff7a9e'; c.fillRect(gl * 0.25, -gw * 0.3 + 1, gl * 0.5, gw * 0.6 - 2);
+    c.fillStyle = '#231d2b'; c.fillRect(-4, -gw * 0.55, 4, gw * 1.1); c.fillRect(gl * 0.8, -1, gl * 0.35, 2);
+    return;
+  } else if (cls === 'nin') { // blowgun
+    c.fillStyle = '#8a9a5b'; rr(0, -2.6, gl * 1.15, 5.2, 2.6); c.fill();
+    c.fillStyle = '#5d6a3a'; for (const k of [0.3, 0.65, 0.95]) c.fillRect(gl * k, -3, 2, 6);
+    return;
+  } else if (cls === 'gre') { // grenade launcher
+    rr(0, -gw * 0.55, gl * 0.95, gw * 1.1, 4); c.fill();
+    c.fillStyle = '#5d7a2a'; c.beginPath(); c.arc(4, 0, gw * 0.85, 0, TAU); c.fill(); c.strokeStyle = '#231d2b'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = '#231d2b'; for (let k = 0; k < 6; k++) { const a = k * TAU / 6; c.beginPath(); c.arc(4 + Math.cos(a) * gw * 0.5, Math.sin(a) * gw * 0.5, 1.4, 0, TAU); c.fill(); }
+    return;
   } else if (cls === 'arc') {
     const glowC = ARC_GLOW[sub] || '#4fe0c0';
     c.fillStyle = '#6b4226'; rr(0, -2.5, gl * 0.95, 5, 2.5); c.fill();
