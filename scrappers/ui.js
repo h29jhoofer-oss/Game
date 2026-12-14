@@ -12,6 +12,10 @@ const UI = (() => {
   let prof = load();
   let botLevel = +(localStorage.getItem('scr_diff') || 1);
   let botCount = +(localStorage.getItem('scr_bots') || 1);
+  let duos = localStorage.getItem('scr_duos') === '1';
+  // online duos: 0 off, then the three ways to split four seats into two pairs
+  let duoMode = 0;
+  const PAIRINGS = [null, [0, 0, 1, 1], [0, 1, 0, 1], [0, 1, 1, 0]];
   let screen = 'menu';
   let seats = [];             // lobby: [{ owner, name, color, hat, bl }]
   let hand = [], handOwner = -1, handLive = false, pickedLocal = false;
@@ -57,10 +61,15 @@ const UI = (() => {
     };
     $('hatPrev').onclick = () => cycle(-1); $('hatNext').onclick = () => cycle(1);
     $('diff').addEventListener('click', e => {
-      const d = e.target.dataset.d, n = e.target.dataset.n;
+      const d = e.target.dataset.d, n = e.target.dataset.n, duo = e.target.dataset.duo;
       if (d !== undefined) { botLevel = +d; localStorage.setItem('scr_diff', d); }
       if (n !== undefined) { botCount = +n; localStorage.setItem('scr_bots', n); }
-      if (d !== undefined || n !== undefined) { SFX.init(); SFX.click(); refreshProfile(); }
+      if (duo !== undefined) { // duos needs four players, so it brings in three bots
+        duos = !(duos && botCount === 3); if (duos) { botCount = 3; localStorage.setItem('scr_bots', '3'); }
+        localStorage.setItem('scr_duos', duos ? '1' : '0');
+        if (duos) toast('👥 Duos: you and a bot vs two bots');
+      }
+      if (d !== undefined || n !== undefined || duo !== undefined) { SFX.init(); SFX.click(); refreshProfile(); }
     });
     $('btnOnline').onclick = () => { SFX.init(); SFX.click(); hostRoom(); };
     $('btnBot').onclick = () => { SFX.init(); SFX.click(); startBot(); };
@@ -80,6 +89,7 @@ const UI = (() => {
     $('btnCopy').onclick = copyLink;
     $('btnAddBot').onclick = () => { SFX.click(); addBotSeat(); };
     $('btnStart').onclick = () => { SFX.click(); hostStart(); };
+    $('btnDuoMode').onclick = () => { if (seats.length !== 4) return; SFX.click(); duoMode = (duoMode + 1) % 4; broadcastSeats(); };
     $('btnRematch').onclick = rematch;
     $('btnLobby').onclick = () => { SFX.click(); hostBackToLobby(); };
     $('btnMenu').onclick = () => { SFX.click(); toMenu(); };
@@ -100,7 +110,7 @@ const UI = (() => {
     $('swatches').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === prof.color));
     const h = HATS.find(x => x[0] === prof.hat);
     $('hatName').textContent = h ? h[1] : 'No hat';
-    $('diff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d !== undefined ? +b.dataset.d === botLevel : +b.dataset.n === botCount));
+    $('diff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.duo !== undefined ? duos && botCount === 3 : b.dataset.d !== undefined ? +b.dataset.d === botLevel : +b.dataset.n === botCount));
     $('stWins').textContent = prof.wins; $('stStreak').textContent = prof.streak; $('stBest').textContent = prof.best;
     $('skBadge').textContent = prof.sp; $('skBadge').classList.toggle('hidden', !prof.sp);
     $('skCls').textContent = prof.build ? buildLabel(prof.build) : 'pick a class!';
@@ -144,6 +154,7 @@ const UI = (() => {
     const me = Object.assign({ owner: 0 }, myProfile());
     const list = [me];
     for (let k = 0; k < botCount; k++) list.push(botSeat(k, botLevel, list.map(s => s.color)));
+    if (duos && list.length === 4) list.forEach((s, k) => { s.tm = PAIRINGS[1][k]; });
     show('game');
     startGame('bot', { botLevel, players: list });
   }
@@ -163,7 +174,7 @@ const UI = (() => {
     if (opts.code) $('lobbyCode').textContent = opts.code;
     if (opts.link) $('lobbyLink').value = opts.link;
     const host = Net.role === 'host' && opts.seats;
-    $('btnAddBot').classList.toggle('hidden', !host); $('btnStart').classList.toggle('hidden', !host);
+    $('btnAddBot').classList.toggle('hidden', !host); $('btnStart').classList.toggle('hidden', !host); $('btnDuoMode').classList.toggle('hidden', !host);
     $('btnCancel').textContent = opts.seats ? 'Leave' : 'Back';
     if (opts.seats) renderSeats();
   }
@@ -177,17 +188,23 @@ const UI = (() => {
       if (!s) { html += `<div class="seat empty"><div class="blob"></div>${host ? 'Waiting for a friend…' : 'Open seat'}</div>`; continue; }
       const tag = s.owner === 'b' ? 'BOT · ' + ['EASY', 'NORMAL', 'HARD'][s.bl] : s.owner === 0 ? 'HOST' : 'PLAYER';
       const you = (host && s.owner === 0) || (!host && s.owner === Net.myId);
-      html += `<div class="seat${shownSeats.has(keyOf(s)) ? '' : ' new'}" style="border-color:${s.color}"><div class="blob" style="background:${s.color}"></div><div class="nm" style="color:${s.color}">${escapeHtml(s.name)}</div><div class="tag">${you ? 'YOU · ' : ''}${tag}</div>${s.sk && cleanBuild(s.sk) ? `<div class="bl">${escapeHtml(buildLabel(s.sk))}</div>` : ''}${host && s.owner !== 0 ? `<button class="kick" data-k="${k}" title="Remove">✕</button>` : ''}</div>`;
+      const tm = seatTeams() ? TEAMS[seatTeams()[k]] : null;
+      html += `<div class="seat${shownSeats.has(keyOf(s)) ? '' : ' new'}" style="border-color:${s.color}${tm ? ';box-shadow:0 0 0 3px ' + tm.color : ''}">${tm ? `<div class="team" style="background:${tm.color}">${tm.name}</div>` : ''}<div class="blob" style="background:${s.color}"></div><div class="nm" style="color:${s.color}">${escapeHtml(s.name)}</div><div class="tag">${you ? 'YOU · ' : ''}${tag}</div>${s.sk && cleanBuild(s.sk) ? `<div class="bl">${escapeHtml(buildLabel(s.sk))}</div>` : ''}${host && s.owner !== 0 ? `<button class="kick" data-k="${k}" title="Remove">✕</button>` : ''}</div>`;
     }
     $('seats').innerHTML = html; shownSeats = now;
     $('seats').querySelectorAll('.kick').forEach(b => b.onclick = () => { SFX.click(); kickSeat(+b.dataset.k); });
     if (host) {
       $('btnStart').disabled = seats.length < 2; $('btnStart').style.opacity = seats.length < 2 ? 0.5 : 1;
       $('btnAddBot').disabled = seats.length >= 4; $('btnAddBot').style.opacity = seats.length >= 4 ? 0.5 : 1;
+      const dm = $('btnDuoMode'), on = !!seatTeams();
+      dm.disabled = seats.length !== 4; dm.classList.toggle('on', on);
+      dm.textContent = seats.length !== 4 ? '👥 Duos (needs 4)' : on ? '👥 Duos: ' + ['', '1+2 vs 3+4', '1+3 vs 2+4', '1+4 vs 2+3'][duoMode] : '👥 Duos: off';
       $('lobbyText').textContent = seats.length < 2 ? 'Send this link to up to 3 friends (or add bots), then start.' : `${seats.length} players ready. Start whenever you like — more can still join.`;
     }
   }
-  function broadcastSeats() { Net.send({ t: 'lobby', seats }); renderSeats(); }
+  // teams for the seats as they stand (duos only with exactly four)
+  function seatTeams() { return seats.length === 4 && duoMode ? PAIRINGS[duoMode] : null; }
+  function broadcastSeats() { Net.send({ t: 'lobby', seats, duo: duoMode }); renderSeats(); }
   function freeColor(want) { const taken = seats.map(s => s.color); return taken.includes(want) ? (COLORS.find(c => !taken.includes(c)) || want) : want; }
   function addBotSeat() {
     if (seats.length >= 4) return;
@@ -213,7 +230,7 @@ const UI = (() => {
   function hostRoom() {
     lobby('Opening a room…', 'Talking to the matchmaking server.', {});
     wireNet();
-    seats = [Object.assign({ owner: 0 }, myProfile())];
+    seats = [Object.assign({ owner: 0 }, myProfile())]; duoMode = 0;
     Net.accepting = () => screen === 'lobby' && seats.length < 4;
     Net.onReady = () => hostLobbyScreen();
     Net.host(Net.makeCode());
@@ -248,7 +265,7 @@ const UI = (() => {
       const s = Object.assign({ owner: from }, m.p, { color: freeColor(m.p.color) });
       seats.push(s); broadcastSeats(); SFX.point(); toast(s.name + ' joined!');
     } else if (m.t === 'lobby' && Net.role === 'guest') {
-      seats = m.seats;
+      seats = m.seats; duoMode = m.duo || 0;
       if (screen === 'lobby') renderSeats();
     } else if (m.t === 'lobbyback' && Net.role === 'guest') {
       G.mode = 'none'; lobby('Back in the lobby', 'Waiting for the host to start the next match…', { seats: true });
@@ -258,7 +275,8 @@ const UI = (() => {
   function hostStart() {
     if (seats.length < 2) return;
     show('game');
-    startGame('online', { role: 'host', myId: 0, players: seats.map(s => ({ name: s.name, color: s.color, hat: s.hat, owner: s.owner, bl: s.bl, sk: s.sk })) });
+    const tms = seatTeams();
+    startGame('online', { role: 'host', myId: 0, players: seats.map((s, k) => ({ name: s.name, color: s.color, hat: s.hat, owner: s.owner, bl: s.bl, sk: s.sk, tm: tms ? tms[k] : undefined })) });
   }
   // guest: the host started a match
   function enterMatch() {
@@ -388,7 +406,7 @@ const UI = (() => {
 
   // ------------------------------------------------ results & progression
   function showResults(w) {
-    const me = G.players[G.me], meWon = w === G.me && me && me.ctrl === 'human';
+    const me = G.players[G.me], meWon = w >= 0 && !!me && me.ctrl === 'human' && (w === G.me || (!!G.teams && G.teams[w] === G.teams[G.me]));
     const online = G.mode === 'online', N = G.players.length;
     const myScore = G.scores[G.me] || 0;
     const winBase = online ? 150 : [60, 100, 160][G.botLevel] * (1 + 0.35 * (N - 2));
@@ -406,7 +424,13 @@ const UI = (() => {
       const winner = G.players[w];
       $('resTitle').textContent = meWon ? 'VICTORY!' : (w < 0 ? 'MATCH OVER' : 'DEFEAT');
       $('resTitle').style.color = meWon ? me.color : '#ff8a9e';
-      if (N === 2 && me) {
+      if (G.teams) {
+        const tw = w >= 0 ? G.teams[w] : -1;
+        $('resScore').innerHTML = (tw >= 0 ? `<div style="color:${TEAMS[tw].color}">${TEAMS[tw].name} TEAM WINS!</div>` : '') + `<div class="res-teams">${[0, 1].map(t => {
+          const mem = G.players.filter(p => G.teams[p.i] === t), sc = Math.max(...mem.map(p => G.scores[p.i]));
+          return `<div class="${t === tw ? 'won' : ''}" style="--tc:${TEAMS[t].color}"><div class="tn"><span>${TEAMS[t].name}</span><span>${sc}</span></div>${mem.map(p => `<div class="mem ${p.gone ? 'gone' : ''}" style="color:${p.color}">${escapeHtml(p.name)}${p.i === G.me && p.ctrl === 'human' ? ' (you)' : ''}</div>`).join('')}</div>`;
+        }).join('')}</div>`;
+      } else if (N === 2 && me) {
         const opp = G.players[1 - G.me];
         $('resScore').innerHTML = `<span style="color:${me.color}">${myScore}</span> – <span style="color:${opp.color}">${G.scores[1 - G.me]}</span> &nbsp;vs ${escapeHtml(opp.name)}`;
       } else {

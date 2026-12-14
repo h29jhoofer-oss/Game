@@ -116,7 +116,7 @@ const G = {
   timeScale: 1, slowT: 0, hitstop: 0, shake: 0, flash: 0, flashColor: '#fff', hurtVig: 0,
   zoom: 1, zoomX: W / 2, zoomY: H / 2, zoomT: 0, tasks: [], bulletSeq: 0, mapT: 0, wipeT: 1, wipeColor: '#000',
   banner: null, ko: 0, koText: 'K.O.!', pipAnim: [[], []], acc: 0, time: 0, ping: 0, roundEnding: false,
-  botLevel: 1, stats: null, lastSend: 0, countdownSaid: -1,
+  botLevel: 1, stats: null, lastSend: 0, countdownSaid: -1, teams: null,
 };
 window.G = G;
 
@@ -136,10 +136,15 @@ function makePlayer(i, prof, ctrl) {
   };
 }
 const isHost = () => G.mode !== 'online' || G.role === 'host';
+// Duos: with four players, G.teams[i] is 0 or 1 for each player (null in free-for-all).
+// Teammates can't hurt each other, and a round ends when one team is left standing.
+const TEAMS = [{ name: 'RED', color: '#ff5c6c' }, { name: 'BLUE', color: '#5ca8ff' }];
+const teamOf = i => (G.teams ? G.teams[i] : i);
+const ally = (a, b) => !!(G.teams && a && b && a !== b && G.teams[a.i] === G.teams[b.i]);
 // nearest living opponent
 function enemyOf(p, x = p.x, y = p.y) {
   let best = null, bd = 1e18;
-  for (const q of G.players) if (q !== p && q.alive && !q.gone) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd) { bd = d; best = q; } }
+  for (const q of G.players) if (q !== p && q.alive && !q.gone && !ally(p, q)) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd) { bd = d; best = q; } }
   return best;
 }
 const activePlayers = () => G.players.filter(p => !p.gone);
@@ -273,7 +278,12 @@ function glow(color) {
 
 // ---------------------------------------------------------------- round flow (host runs, all apply)
 // owner: 0 = host's human, 1..3 = guest peer ids, 'b' = a bot run by the host. bl = bot level.
-function profileOf(p) { return { name: p.name, color: p.color, hat: p.hat, owner: p.owner, bl: p.botLevel, sk: p.build }; }
+function profileOf(p) { return { name: p.name, color: p.color, hat: p.hat, owner: p.owner, bl: p.botLevel, sk: p.build, tm: G.teams ? G.teams[p.i] : undefined }; }
+// teams from the players' profiles: only a 2 + 2 split counts, anything else is free-for-all
+function teamsFrom(profiles) {
+  const tm = profiles.map(pr => pr.tm);
+  return profiles.length === 4 && tm.filter(t => t === 0).length === 2 && tm.filter(t => t === 1).length === 2 ? tm : null;
+}
 function hostStartMatch(profiles) {
   G.tasks = []; G.pings = {};
   dispatch({ t: 'match', p: profiles || activePlayers().map(profileOf) });
@@ -285,13 +295,13 @@ function hostStartRound() {
 }
 function checkRoundEnd() {
   if (!isHost() || G.phase !== 'fight' || G.roundEnding) return;
-  if (activePlayers().filter(p => p.alive).length > 1) return;
+  if (new Set(activePlayers().filter(p => p.alive).map(p => teamOf(p.i))).size > 1) return;
   G.roundEnding = true;
   later(1.5, () => {
     if (G.phase !== 'fight') return;
     const al = activePlayers().filter(p => p.alive);
-    const w = al.length === 1 ? al[0].i : -1;
-    dispatch({ t: 'score', w });
+    const w = new Set(al.map(p => teamOf(p.i))).size === 1 ? al[0].i : -1;
+    dispatch(G.teams && w >= 0 ? { t: 'score', w, tw: teamOf(w) } : { t: 'score', w });
     later(1.7, () => {
       if (G.phase !== 'roundEnd') return;
       if (w >= 0 && G.scores[w] >= WIN_ROUNDS) {
@@ -300,7 +310,7 @@ function checkRoundEnd() {
       } else if (w < 0) hostStartRound();
       else {
         const hands = {};
-        for (const p of activePlayers()) if (p.i !== w) hands[p.i] = isBirdDog(p) ? birdDogHand() : dealCards(5);
+        for (const p of activePlayers()) if (teamOf(p.i) !== teamOf(w)) hands[p.i] = isBirdDog(p) ? birdDogHand() : dealCards(5);
         dispatch({ t: 'pick', hands });
       }
     });
@@ -328,7 +338,7 @@ function hostFinishPicks() {
 function hostAfterLeave() {
   if (G.phase === 'over' || G.phase === 'idle') return;
   const act = activePlayers();
-  if (act.length < 2) { G.tasks = []; dispatch({ t: 'over', w: act.length ? act[0].i : -1 }); return; }
+  if (new Set(act.map(p => teamOf(p.i))).size < 2) { G.tasks = []; dispatch({ t: 'over', w: act.length ? act[0].i : -1 }); return; }
   if (G.phase === 'pick') hostFinishPicks(); else checkRoundEnd();
 }
 // A pick made on this machine (by the human or a bot).
@@ -358,6 +368,7 @@ function handleFlow(m) {
         return p;
       });
       G.me = Math.max(0, G.players.findIndex(p => p.ctrl === 'human'));
+      G.teams = teamsFrom(m.p);
       const N = G.players.length, z = () => new Array(N).fill(0);
       G.scores = z(); G.round = 0; G.mapIdx = -1; G.pipAnim = G.players.map(() => []);
       G.stats = { dmg: z(), shots: z(), hits: z(), kills: z() };
@@ -368,7 +379,13 @@ function handleFlow(m) {
     case 'round': beginRound(m.m, m.n); break;
     case 'score': {
       G.phase = 'roundEnd'; G.phaseT = 0;
-      if (m.w >= 0 && G.players[m.w]) {
+      if (m.w >= 0 && G.players[m.w] && G.teams && m.tw !== undefined) {
+        // the whole team scores; every member's diamonds fill together
+        G.players.forEach(q => { if (G.teams[q.i] === m.tw) { G.scores[q.i]++; G.pipAnim[q.i][G.scores[q.i] - 1] = performance.now(); } });
+        const mine = G.players[G.me] && G.players[G.me].ctrl === 'human' && G.teams[G.me] === m.tw;
+        G.banner = { text: mine ? 'YOUR TEAM TAKES THE ROUND' : TEAMS[m.tw].name + ' TEAM TAKES THE ROUND', color: TEAMS[m.tw].color, t: 0 };
+        sfx('point');
+      } else if (m.w >= 0 && G.players[m.w]) {
         G.scores[m.w]++;
         G.pipAnim[m.w][G.scores[m.w] - 1] = performance.now();
         const p = G.players[m.w], you = m.w === G.me && G.players[m.w].ctrl === 'human';
@@ -633,7 +650,7 @@ function updateBullets(dt) {
         if (b.dead) break;
       }
       for (const p of G.players) {
-        if (!p.alive || p.gone || (p.i === b.o && b.age < 0.3) || (b.hv && b.hv.includes(p.i))) continue;
+        if (!p.alive || p.gone || (p.i === b.o && b.age < 0.3) || (b.hv && b.hv.includes(p.i)) || ally(G.players[b.o], p)) continue;
         const rr = p.st.size + b.r;
         if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 > rr * rr) continue;
         if (p.ctrl !== 'remote') { localBulletHit(p, b); break; }
@@ -751,7 +768,7 @@ function explosion(x, y, rad, dmg, owner, kb) {
   burst(x, y, 10, '#ffffff', rad * 7, { type: 'spark', lmin: 0.15, lmax: 0.35 });
   shake(10 + rad / 12); flash(0.15, '#ffd28a'); sfx('explode', rad / 90);
   for (const p of G.players) {
-    if (p.ctrl === 'remote' || !p.alive) continue;
+    if (p.ctrl === 'remote' || !p.alive || ally(G.players[owner], p)) continue;
     const d = Math.hypot(p.x - x, p.y - y);
     if (d > rad + p.st.size) continue;
     if (p.blockT > 0) { p.blockFlash = 1; continue; }
@@ -765,7 +782,7 @@ function applyAoe(ev) {
     burst(ev.x, ev.y, 10, ['#7ad15a', '#ffffff'], 380, { type: 'shard', smin: 3, smax: 6, lmin: 0.2, lmax: 0.4 });
     popText(ev.x, ev.y - 46, '🌵', '#7ad15a', 22, 0.6);
     for (const p of G.players) {
-      if (p.ctrl === 'remote' || !p.alive || p.i === ev.o) continue;
+      if (p.ctrl === 'remote' || !p.alive || p.i === ev.o || ally(o, p)) continue;
       if (Math.hypot(p.x - ev.x, p.y - ev.y) > ev.r + p.st.size) continue;
       const a = Math.atan2(p.y - ev.y, p.x - ev.x);
       hurtLocal(p, ev.d, ev.o, Math.cos(a) * ev.kb, -ev.kb * 0.4, {});
@@ -784,7 +801,7 @@ function applyAoe(ev) {
   burst(ev.x, ev.y, 30, ['#ffffff', o ? o.color : '#fff'], 900, { type: 'spark', lmin: 0.15, lmax: 0.35 });
   shake(12); sfx('shock');
   for (const p of G.players) {
-    if (p.ctrl === 'remote' || !p.alive || p.i === ev.o) continue;
+    if (p.ctrl === 'remote' || !p.alive || p.i === ev.o || ally(o, p)) continue;
     const d = Math.hypot(p.x - ev.x, p.y - ev.y);
     if (d > ev.r + p.st.size || p.blockT > 0) continue;
     const a = Math.atan2(p.y - ev.y, p.x - ev.x);
@@ -1206,7 +1223,7 @@ function predictPath(p, a, maxLen) {
         pts.push(px, py); end = 'wall'; break;
       }
     }
-    const o = G.players.find(q => q !== p && q.alive && !q.gone && (x - q.x) ** 2 + (y - q.y) ** 2 < (q.st.size + s.bsize) ** 2);
+    const o = G.players.find(q => q !== p && q.alive && !q.gone && !ally(p, q) && (x - q.x) ** 2 + (y - q.y) ** 2 < (q.st.size + s.bsize) ** 2);
     if (o) { pts.push(x, y); end = 'hit'; hit = o; break; }
     if (x < -200 || x > worldW() + 200 || y > worldH() + 200) break;
     if (pts.length < 2 || Math.hypot(x - pts[pts.length - 2], y - pts[pts.length - 1]) > 14) pts.push(x, y);
@@ -1777,7 +1794,12 @@ function drawPlayer(p, dt) {
   if (p.readyFlash > 0) { ctx.globalAlpha = p.readyFlash; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, r + 7 + (1 - p.readyFlash) * 10, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
   // hp bar + ammo
   const bw = 64, bx = p.x - bw / 2, by = p.y - r - 22 - (p.hat !== 'none' ? 10 : 0);
-  ctx.fillStyle = 'rgba(0,0,0,0.5)'; rrect(bx - 2, by - 2, bw + 4, 10, 4); ctx.fill();
+  const tc = G.teams && G.mode !== 'attract' ? TEAMS[G.teams[p.i]].color : null;
+  if (tc && p.alive) { // team ring at the feet
+    ctx.strokeStyle = tc; ctx.lineWidth = 3; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(p.x, p.y + r + 3, r * 1.05, 5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = tc || 'rgba(0,0,0,0.5)'; rrect(bx - 2, by - 2, bw + 4, 10, 4); ctx.fill();
+  if (tc) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; rrect(bx, by, bw, 6, 3); ctx.fill(); }
   ctx.fillStyle = '#ffffff'; rrect(bx, by, bw * clamp(p.ghostHp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   ctx.fillStyle = p.hp < s.maxhp * 0.3 ? '#ff4060' : p.color; rrect(bx, by, bw * clamp(p.hp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   if (p.revives > 0) { ctx.font = `14px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('🔥', bx + bw + 4, by + 8); }
@@ -1854,11 +1876,18 @@ function drawHUD(dt) {
   if (G.mode !== 'attract') {
     // scores: one block per player across the top, their cards along the bottom
     const N = G.players.length, seg = W / N;
+    // duos: teammates sit side by side under their team's name
+    const slots = G.teams ? G.players.map(q => q.i).sort((a, b) => G.teams[a] - G.teams[b] || a - b) : G.players.map(q => q.i);
+    if (G.teams) for (const t of [0, 1]) {
+      const cx = seg * (2 * t + 1); ctx.textAlign = 'center';
+      ctx.fillStyle = TEAMS[t].color; ctx.globalAlpha = 0.9; rrect(cx - seg * 0.75, 6, seg * 1.5, 4, 2); ctx.fill(); ctx.globalAlpha = 1;
+      outlined(TEAMS[t].name + ' TEAM', cx, 15, 13, TEAMS[t].color);
+    }
     G.players.forEach((p, i) => {
-      const x0 = seg * (i + 0.5);
+      const x0 = seg * (slots.indexOf(i) + 0.5);
       ctx.globalAlpha = p.gone ? 0.3 : 1;
       ctx.textAlign = 'center';
-      outlined(p.name + (isBirdDog(p) ? ' 🌟' : '') + (G.mode !== 'bot' && i === G.me && p.ctrl === 'human' ? ' (you)' : ''), x0, 36, N > 2 ? 19 : 22, p.color);
+      outlined(p.name + (isBirdDog(p) ? ' 🌟' : '') + ((G.mode !== 'bot' || G.teams) && i === G.me && p.ctrl === 'human' ? ' (you)' : ''), x0, 36, N > 2 ? 19 : 22, p.color);
       // 10 round wins to take the match: five diamonds, and each win fills half of one
       const DIA = WIN_ROUNDS / 2, R = 11;
       for (let k = 0; k < DIA; k++) {

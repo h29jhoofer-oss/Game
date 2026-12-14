@@ -159,6 +159,16 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 @keyframes shakeX { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
 .lobby-btns { display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
 .lobby-btns .btn { font-size: 22px; padding: 10px 20px 12px; }
+.seat .team { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); font-family: var(--font); font-size: 13px; color: #fff; border-radius: 99px; padding: 1px 10px 2px; text-shadow: 0 1px 0 rgba(0,0,0,.4); animation: pop .3s cubic-bezier(.3,1.6,.5,1); white-space: nowrap; }
+#btnDuoMode { background: #2f2552; color: var(--paper); box-shadow: 0 5px 0 #1a1430; }
+#btnDuoMode.on { background: linear-gradient(90deg, #ff5c6c, #5ca8ff); color: #fff; box-shadow: 0 5px 0 #2a2040; }
+#btnDuoMode:disabled { opacity: .5; cursor: default; }
+.diff button[data-duo]:not(.on) { opacity: .7; }
+.res-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+.res-teams > div { border-radius: 14px; border: 3px solid var(--tc); padding: 8px 10px; background: rgba(255,255,255,.05); }
+.res-teams .tn { font-family: var(--font); color: var(--tc); font-size: 22px; display: flex; justify-content: space-between; }
+.res-teams .mem { font-size: 15px; font-weight: 800; }
+.res-teams .won { box-shadow: 0 0 24px var(--tc); }
 .seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 6px 0 18px; }
 .seat { position: relative; background: rgba(255,255,255,.07); border: 3px solid rgba(255,255,255,.12); border-radius: 16px; padding: 14px 6px 10px; min-height: 128px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .seat.new { animation: pop .4s cubic-bezier(.3,1.6,.5,1); }
@@ -322,7 +332,7 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
         <button class="btn hot big" id="btnOnline">⚔ Host a game<span class="sub">up to 4 players · create a room, send the link</span></button>
         <div class="joinrow"><input id="joinCode" maxlength="80" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button class="btn" id="btnJoin">Join game</button></div>
         <button class="btn mint" id="btnBot">🤖 Practice vs bots</button>
-        <div class="diff" id="diff"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button><span class="sep"></span><button data-n="1">1 bot</button><button data-n="2">2 bots</button><button data-n="3">3 bots</button></div>
+        <div class="diff" id="diff"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button><span class="sep"></span><button data-n="1">1 bot</button><button data-n="2">2 bots</button><button data-n="3">3 bots</button><span class="sep"></span><button data-duo="1" id="btnDuo" title="2 vs 2: you and a bot against two bots">👥 Duos</button></div>
       </div>
       <div class="howto">
         <kbd>A</kbd><kbd>D</kbd> move &nbsp; <kbd>W</kbd> jump (wall-jump too) &nbsp; <b>Hold left click</b> to aim, <b>let go</b> to shoot<br>
@@ -351,7 +361,7 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
       <div class="seats hidden" id="seats"></div>
       <div class="dots" id="lobbyDots"><span></span><span></span><span></span></div>
       <p id="lobbyErr" class="err hidden"></p>
-      <div class="lobby-btns"><button class="btn ghost" id="btnCancel">Back</button><button class="btn mint hidden" id="btnAddBot">+ Add bot</button><button class="btn hot hidden" id="btnStart">Start match</button></div>
+      <div class="lobby-btns"><button class="btn ghost" id="btnCancel">Back</button><button class="btn mint hidden" id="btnAddBot">+ Add bot</button><button class="btn hidden" id="btnDuoMode">👥 Duos: off</button><button class="btn hot hidden" id="btnStart">Start match</button></div>
     </div>
   </div>
 
