@@ -123,6 +123,42 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check('skill tree runs without errors', sk.errors.length === 0, sk.errors.join(' | '));
   await sctx.close();
 
+  // ---- duos: practice (2 v 2 with bots) and an online lobby with two bot seats
+  const dctx = await browser.newContext();
+  await dctx.addInitScript(() => { if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('scr_bots', '1'); localStorage.setItem('scr_duos', '0'); } });
+  const dp = await open(dctx, BASE);
+  await dp.evaluate(`document.getElementById('btnDuo').click()`);
+  check('the Duos button picks 3 bots', await dp.evaluate(`document.getElementById('btnDuo').classList.contains('on') && localStorage.getItem('scr_bots')==='3'`));
+  await dp.evaluate(`document.getElementById('btnBot').click()`);
+  check('practice duos splits four players into two teams', await until(dp, `G.mode==='bot' && G.players.length===4 && JSON.stringify(G.teams)==='[0,0,1,1]'`));
+  await until(dp, `G.phase==='fight'`, 4000);
+  check('teammates cannot hurt each other', await dp.evaluate(`(()=>{
+    const [me, mate] = G.players; me.blockT = 0; me.st.dodge = 0; me.bubble = 0; const h = me.hp;
+    G.bullets.push({ id: 'ff', o: mate.i, x: me.x - 40, y: me.y, vx: 1500, vy: 0, r: 5, d: 30, bn: 0, ex: 0, hm: 0, gh: 1, lf: 2, ps: 0, sl: 0, kb: 100, sp: 0, gv: 0, ls: 0, bh: 0, age: 0.5, trail: [], hidden: 0, dead: false });
+    for (let k = 0; k < 10; k++) updateBullets(1 / 120);
+    return me.hp === h && G.teams[enemyOf(me).i] === 1; })()`));
+  await dp.evaluate(`killLocal(G.players[2], 0); killLocal(G.players[3], 0)`);
+  check('a team win scores for both teammates', await until(dp, `G.scores.join(',')==='1,1,0,0'`, 3000));
+  check('only the losing team picks cards', await until(dp, `G.phase==='pick' && [...G.pending].sort().join(',')==='2,3'`, 5000));
+  check('duos practice runs without errors', dp.errors.length === 0, dp.errors.join(' | '));
+  await dctx.close();
+
+  const dh = await open(ctx, BASE + '?net=local');
+  await dh.click('#btnOnline');
+  await until(dh, `document.getElementById('lobbyLink').value.includes('join=')`);
+  const dg = await open(ctx, await dh.evaluate(`document.getElementById('lobbyLink').value`));
+  await until(dh, `document.querySelectorAll('#seats .seat:not(.empty)').length===2`, 8000);
+  check('duo mode needs four seats', await dh.evaluate(`document.getElementById('btnDuoMode').disabled`));
+  await dh.evaluate(`document.getElementById('btnAddBot').click(); document.getElementById('btnAddBot').click()`);
+  await dh.evaluate(`document.getElementById('btnDuoMode').click(); document.getElementById('btnDuoMode').click()`);
+  check('the lobby shows teams to the guest', await until(dh, `document.getElementById('btnDuoMode').textContent.includes('1+3')`)
+    && await until(dg, `document.querySelectorAll('#seats .seat .team').length===4`));
+  await dh.evaluate(`document.getElementById('btnStart').click()`);
+  check('online duos start with the same teams everywhere', await until(dh, `G.mode==='online' && JSON.stringify(G.teams)==='[0,1,0,1]'`)
+    && await until(dg, `G.players.length===4 && JSON.stringify(G.teams)==='[0,1,0,1]'`));
+  check('online duos run without errors', !dh.errors.length && !dg.errors.length, [...dh.errors, ...dg.errors].join(' | '));
+  await dg.close(); await dh.close();
+
   // ---- online between three tabs (two guests)
   const host = await open(ctx, BASE + '?net=local');
   await host.click('#btnOnline');

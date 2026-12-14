@@ -205,7 +205,7 @@ function updateStrikes(dt) {
     ring(s.x, s.y, 10, 120, '#bfe3ff', 0.4, 8);
     burst(s.x, s.y, 30, ['#ffffff', '#bfe3ff', '#7fc4ff'], 900, { type: 'spark', lmin: 0.15, lmax: 0.4 });
     for (const p of G.players) {
-      if (p.ctrl === 'remote' || !p.alive || p.gone || p.i === s.o) continue;
+      if (p.ctrl === 'remote' || !p.alive || p.gone || p.i === s.o || ally(G.players[s.o], p)) continue;
       if (Math.hypot(p.x - s.x, p.y - s.y) > 75 + p.st.size) continue;
       if (p.blockT > 0) { p.blockFlash = 1; continue; }
       hurtLocal(p, s.d, s.o, Math.sign(p.x - s.x || 1) * 300, -700, { slow: 0.35 });
@@ -232,7 +232,7 @@ function updateHoles(dt) {
     const life = h.t / h.max, str = Math.min(1, (h.max - h.t) * 5) * Math.min(1, life * 4);
     if (Math.random() < dt * 40) { const a = rand(0, TAU), d = h.r * rand(0.6, 1); part({ x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, vx: -Math.cos(a + 0.9) * d * 2.2, vy: -Math.sin(a + 0.9) * d * 2.2, life: 0.45, max: 0.45, size: rand(2, 4), color: ['#b07cff', '#ffffff', '#6a3dff'][randi(3)], type: 'dot', drag: 0.95 }); }
     for (const p of G.players) {
-      if (p.ctrl === 'remote' || !p.alive || p.gone || p.i === h.o) continue;
+      if (p.ctrl === 'remote' || !p.alive || p.gone || p.i === h.o || ally(G.players[h.o], p)) continue;
       const dx = h.x - p.x, dy = h.y - p.y, d = Math.hypot(dx, dy) || 1;
       if (d > h.r) continue;
       const pull = 3400 * str * (1 - d / h.r * 0.6) * h.k;
@@ -253,7 +253,7 @@ function updateRams(dt) {
     v.ramT = (v.ramT || 0) - dt;
     if (v.ramT > 0) continue;
     for (const j of G.players) {
-      if (j === v || !j.alive || j.gone || !j.st.ram) continue;
+      if (j === v || !j.alive || j.gone || !j.st.ram || ally(j, v)) continue;
       const dx = v.x - j.x, dy = v.y - j.y, d = Math.hypot(dx, dy) || 1;
       if (d > v.st.size + j.st.size + 6) continue;
       v.ramT = 0.6;
@@ -279,7 +279,7 @@ function updateDrone(p, dt) {
   const d = dronePos(p);
   let best = null, bd = 950;
   for (const e of G.players) {
-    if (e === p || !e.alive || e.gone) continue;
+    if (e === p || !e.alive || e.gone || ally(p, e)) continue;
     const dd = Math.hypot(e.x - d.x, e.y - d.y);
     if (dd < bd && losClear(d.x, d.y, e.x, e.y)) { bd = dd; best = e; }
   }

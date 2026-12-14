@@ -43,6 +43,10 @@ in view.
   It runs peer-to-peer in the browser (your browser hosts the room), so no accounts or installs are
   needed. If someone leaves mid-match, the rest keep playing.
 - **Practice vs bots:** 1–3 bots, Easy, Normal or Hard.
+- **Duos (2 v 2):** with four players, the host can press *Duos* in the lobby to split everyone into
+  two teams (click again to change who's paired: 1+2 vs 3+4, 1+3 vs 2+4, 1+4 vs 2+3). In practice,
+  the *👥 Duos* button puts you and a bot against two bots. Teammates can't hurt each other, a
+  round goes to the last team standing (both teammates score), and only the losing team picks cards.
 
 | Input | Action |
 |---|---|
