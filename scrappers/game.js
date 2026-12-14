@@ -121,9 +121,10 @@ const G = {
 window.G = G;
 
 function makePlayer(i, prof, ctrl) {
-  const st = computeStats([]);
+  const build = typeof cleanBuild === 'function' ? cleanBuild(prof.sk) : null;
+  const st = computeStats([], build);
   return {
-    i, name: prof.name || ('P' + (i + 1)), color: prof.color || '#ff8a3d', hat: prof.hat || 'none', ctrl,
+    i, build, name: prof.name || ('P' + (i + 1)), color: prof.color || '#ff8a3d', hat: prof.hat || 'none', ctrl,
     cards: [], st, x: W / 2, y: H / 2, vx: 0, vy: 0, hp: st.maxhp, alive: true, aim: i ? Math.PI : 0,
     grounded: false, coyote: 0, wall: 0, airJumps: 0, jumpBuf: 0, landVy: 0,
     ammo: st.ammo, reloadT: 0, fireCd: 0, idleFire: 0, burstQ: 0, burstT: 0,
@@ -272,7 +273,7 @@ function glow(color) {
 
 // ---------------------------------------------------------------- round flow (host runs, all apply)
 // owner: 0 = host's human, 1..3 = guest peer ids, 'b' = a bot run by the host. bl = bot level.
-function profileOf(p) { return { name: p.name, color: p.color, hat: p.hat, owner: p.owner, bl: p.botLevel }; }
+function profileOf(p) { return { name: p.name, color: p.color, hat: p.hat, owner: p.owner, bl: p.botLevel, sk: p.build }; }
 function hostStartMatch(profiles) {
   G.tasks = []; G.pings = {};
   dispatch({ t: 'match', p: profiles || activePlayers().map(profileOf) });
@@ -387,7 +388,7 @@ function handleFlow(m) {
     case 'grant': {
       const p = G.players[m.who]; if (!p) break;
       if (G.pending) G.pending.delete(m.who);
-      p.cards.push(m.c); p.st = computeStats(p.cards);
+      p.cards.push(m.c); p.st = computeStats(p.cards, p.build);
       if (G.mode !== 'attract') UI.onGrant(m.who, m.c);
       break;
     }
@@ -415,7 +416,7 @@ function beginRound(mi, n) {
   resetWorld();
   G.wipeColor = G.map.bg[1]; G.banner = null; G.ko = 0; G.countdownSaid = -1; G.timeScale = 1; G.slowT = 0; G.zoomT = 0;
   G.players.forEach((p, i) => {
-    p.st = computeStats(p.cards); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
+    p.st = computeStats(p.cards, p.build); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
     p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = 0; p.blockT = 0;
     p.poisonT = 0; p.slowT = 0; p.revives = p.st.revives; p.stunT = 0;
     p.lastHurtBy = -1; p.standOn = null; p.flyFuel = undefined; p.flying = false; p.hazT = 0; p.ramT = 0; p.droneCd = 0.6;
@@ -552,12 +553,15 @@ function fireVolley(p) {
   const s = p.st, n = s.shots, r = s.size;
   const spreadTot = n > 1 ? Math.min(1.3, 0.1 * (n - 1) + s.spread) : 0;
   const list = [];
+  // skill tree: Deadeye crits double a whole volley; Rage hits harder the more you are hurt
+  const crit = s.crit > 0 && Math.random() < s.crit;
+  const dmg = s.dmg * (crit ? 2 : 1) * (1 + s.rage * clamp(1 - p.hp / s.maxhp, 0, 1));
   for (let k = 0; k < n; k++) {
     const a = p.aim + (n > 1 ? -spreadTot / 2 + spreadTot * k / (n - 1) : 0) + rand(-s.spread, s.spread) * 0.6;
     const v = s.bspeed * (n > 1 ? rand(0.88, 1.08) : 1);
     list.push({
       id: p.i * 1e7 + (++G.bulletSeq), o: p.i, x: p.x + Math.cos(a) * (r + 10), y: p.y + Math.sin(a) * (r + 10),
-      vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: s.bsize, d: s.dmg, bn: s.bounces, ex: s.explode, hm: s.homing,
+      vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: s.bsize * (crit ? 1.4 : 1), d: dmg, cr: crit ? 1 : 0, bn: s.bounces, ex: s.explode, hm: s.homing,
       gh: s.ghost, lf: s.life, ps: s.poison, sl: s.slow, kb: s.knock, sp: s.split, gv: s.bgrav, ls: s.lifesteal, bh: s.hole,
     });
   }
@@ -649,6 +653,11 @@ function bulletDie(b, x, y, wall) {
 }
 
 function localBulletHit(p, b) {
+  if (p.blockT <= 0 && p.st.dodge > 0 && !b.dodged && Math.random() < p.st.dodge) {
+    b.dodged = 1; // one roll per bullet
+    const ev = { t: 'blk', id: b.id, v: p.i, x: Math.round(b.x), y: Math.round(b.y), dg: 1 };
+    send(ev); applyBlock(ev); return;
+  }
   if (p.blockT > 0) {
     const ev = { t: 'blk', id: b.id, v: p.i, x: b.x, y: b.y };
     send(ev); applyBlock(ev);
@@ -663,7 +672,7 @@ function localBulletHit(p, b) {
     return;
   }
   const sp = Math.hypot(b.vx, b.vy) || 1;
-  const ev = { t: 'hit', id: b.id, v: p.i, o: b.o, d: Math.round(b.d * 10) / 10, x: Math.round(b.x), y: Math.round(b.y), ex: b.ex, ls: b.ls, kb: b.kb, bh: b.bh || 0 };
+  const ev = { t: 'hit', id: b.id, v: p.i, o: b.o, d: Math.round(b.d * 10) / 10, x: Math.round(b.x), y: Math.round(b.y), ex: b.ex, ls: b.ls, kb: b.kb, bh: b.bh || 0, cr: b.cr || 0 };
   send(ev); applyHit(ev);
   hurtLocal(p, b.d, b.o, b.vx / sp * b.kb, b.vy / sp * b.kb * 0.6 - b.kb * 0.45, { poison: b.ps * b.d / 3, slow: b.sl });
 }
@@ -672,6 +681,7 @@ function applyHit(ev) {
   const b = G.bullets.find(q => q.id === ev.id); if (b) b.dead = true;
   const v = G.players[ev.v], o = G.players[ev.o];
   if (v) {
+    if (ev.cr) { popText(ev.x, ev.y - 30, 'CRIT!', '#ffd23f', 30, 0.8); ring(ev.x, ev.y, 6, 60, '#ffd23f', 0.3, 5); }
     v.hitFlash = 1; v.sq = 0.75; v.sqv = 0;
     burst(ev.x, ev.y, 14 + Math.min(20, ev.d / 2), [v.color, lighten(v.color, 0.4), '#ffffff'], 420, { type: 'dot', smin: 3, smax: 7, grav: 900, lmin: 0.3, lmax: 0.7 });
     burst(ev.x, ev.y, 8, '#ffffff', 600, { type: 'spark', lmin: 0.08, lmax: 0.2 });
@@ -688,6 +698,11 @@ function applyHit(ev) {
 function applyBlock(ev) {
   const b = G.bullets.find(q => q.id === ev.id); if (b) b.dead = true;
   const v = G.players[ev.v]; if (!v) return;
+  if (ev.dg) { // dodged: a quick sidestep blur instead of a shield
+    for (let k = 1; k <= 3; k++) part({ x: v.x - k * 9, y: v.y, type: 'ghost', size: v.st.size, color: v.color, life: 0.12 + k * 0.05, max: 0.3 });
+    popText(v.x, v.y - v.st.size - 40, 'DODGE!', '#d6b8ff', 24, 0.7); sfx('blink');
+    return;
+  }
   v.blockFlash = 1;
   ring(v.x, v.y, v.st.size + 8, v.st.size + 40, '#ffffff', 0.3, 5);
   burst(ev.x, ev.y, 12, ['#ffffff', v.color, '#bff6ff'], 500, { type: 'spark', lmin: 0.1, lmax: 0.3 });
@@ -1219,6 +1234,7 @@ function drawBullets() {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
     ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke();
+    if (b.cr) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#ffd23f'), b.x - gs * 0.7, b.y - gs * 0.7, gs * 1.4, gs * 1.4); ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 2, 0, TAU); ctx.stroke(); }
     if (b.ex) { ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 3 + Math.sin(G.time * 30) * 1.5, 0, TAU); ctx.stroke(); }
   }
   ctx.globalAlpha = 1;

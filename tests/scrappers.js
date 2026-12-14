@@ -65,6 +65,31 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check('4-player practice runs without errors', pg4.errors.length === 0, pg4.errors.join(' | '));
   await pg4.close();
 
+  // ---- skill tree: pick a class, unlock a subclass, reset, earn points from levels x streak
+  const sctx = await browser.newContext();
+  await sctx.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('scr_profile', JSON.stringify({ name: 'Treetop', lvl: 9, xp: 0, streak: 0 })); } });
+  const sk = await open(sctx, BASE);
+  check('old profiles get a point per level they already have', await sk.evaluate(`UI.prof().sp===8 && document.getElementById('skBadge').textContent==='8'`));
+  await sk.evaluate(`document.getElementById('btnSkills').click()`);
+  check('skill tree offers four classes with two subclasses each', await until(sk, `UI.screen==='skills' && document.querySelectorAll('.sk-class').length===4`) && await sk.evaluate(`CLASSES.every(c => c.subs.length===2 && c.pros.length && c.cons.length)`));
+  await sk.evaluate(`document.querySelector('.sk-class[data-cls="bru"]').click()`);
+  check('subclasses stay locked until four class points', await until(sk, `document.querySelectorAll('.choose[disabled]').length===2 && document.querySelectorAll('.sk-sub .sk-node.can').length===0`));
+  for (let i = 0; i < 4; i++) await sk.evaluate(`document.querySelector('.sk-main > .sk-row .sk-node.can').click()`);
+  await sk.evaluate(`document.querySelector('.choose[data-sub="bers"]:not([disabled])').click()`);
+  check('choosing a subclass costs two points and changes stats', await until(sk, `UI.prof().sp===2 && UI.prof().build.s==='bers' && computeStats([], UI.prof().build).lifesteal > 0 && computeStats([], UI.prof().build).maxhp > BASE_STATS.maxhp`)
+    && await sk.evaluate(`document.querySelectorAll('.sk-sub.chosen .sk-node.can').length===3 && document.querySelectorAll('.sk-sub.other').length===1`));
+  sk.on('dialog', d => d.accept());
+  await sk.evaluate(`document.getElementById('skReset').click()`);
+  check('reset gives every point back', await until(sk, `UI.prof().sp===8 && UI.prof().build===null && document.querySelectorAll('.sk-class').length===4`));
+  await sk.evaluate(`(()=>{ const p = UI.prof(); p.streak = 6; p.xp = 0; p.lvl = 1; })()`);
+  await sk.evaluate(`document.getElementById('skClose').click(); document.getElementById('btnBot').click()`);
+  await until(sk, `G.mode==='bot'`);
+  await sk.evaluate(`UI.showResults(G.me)`); // a win: streak 7, so x5
+  check('level-ups pay points times the win streak, capped at x5', await until(sk, `UI.prof().lvl>=2 && UI.prof().sp === 8 + (UI.prof().lvl-1)*5`, 2000)
+    && await until(sk, `document.getElementById('resSkill').textContent.includes('× 5 streak')`, 6000));
+  check('skill tree runs without errors', sk.errors.length === 0, sk.errors.join(' | '));
+  await sctx.close();
+
   // ---- online between three tabs (two guests)
   const host = await open(ctx, BASE + '?net=local');
   await host.click('#btnOnline');
@@ -72,12 +97,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const link = await host.evaluate(`document.getElementById('lobbyLink').value`);
   const guest = await open(ctx, link);
   const guest2 = await open(ctx, BASE + '?net=local');
+  await guest2.evaluate(`UI.prof().build = { c: 'gun', s: 'sharp', n: { g_aim: 2, g_draw: 2 } }`);
   await guest2.fill('#joinCode', await host.evaluate('Net.code')); await guest2.click('#btnJoin');
   check('both guests show up in the lobby (link and typed code)', await until(host, `document.querySelectorAll('#seats .seat:not(.empty)').length===3`, 8000)
     && await until(guest, `document.querySelectorAll('#seats .seat:not(.empty)').length===3`));
   await host.bringToFront(); await host.click('#btnStart');
   check('all three tabs start the same match', await until(host, `G.mode==='online' && G.players.length===3`) && await until(guest, `G.mode==='online' && G.players.length===3`) && await until(guest2, `G.players.length===3 && G.round===1`));
   check('same arena everywhere', await until(guest2, `G.mapIdx===${await host.evaluate('G.mapIdx')} && G.map.WW===1600`));
+  check("a guest's skill build reaches every tab", await host.evaluate(`G.players[2].build && G.players[2].build.s==='sharp' && G.players[2].st.crit > 0`) && await guest.evaluate(`G.players[2].st.crit > 0 && G.players[1].st.crit === 0`));
   check('colors differ', await guest.evaluate(`new Set(G.players.map(p=>p.color)).size===3`));
   await until(host, `G.phase==='fight'`); await until(guest, `G.phase==='fight'`);
   await guest2.evaluate(`(()=>{const me=G.players[1],o=G.players[2];me.x=o.x-110;me.y=o.y;me.vx=me.vy=0;})()`);

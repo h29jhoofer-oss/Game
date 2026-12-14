@@ -19,11 +19,15 @@ const UI = (() => {
   function load() {
     let p = null;
     try { p = JSON.parse(localStorage.getItem('scr_profile')); } catch (e) {}
-    return Object.assign({ name: NAMES[randi(NAMES.length)] + randi(100), color: COLORS[0], hat: 'none', xp: 0, lvl: 1, wins: 0, losses: 0, streak: 0, best: 0 }, p || {});
+    const out = Object.assign({ name: NAMES[randi(NAMES.length)] + randi(100), color: COLORS[0], hat: 'none', xp: 0, lvl: 1, wins: 0, losses: 0, streak: 0, best: 0 }, p || {});
+    // skill points arrived after some people had already levelled up: give them 1 per level so far
+    if (out.sp === undefined) { out.sp = out.lvl - 1; out.build = null; }
+    out.build = cleanBuild(out.build);
+    return out;
   }
   function save() { localStorage.setItem('scr_profile', JSON.stringify(prof)); }
   const unlocked = h => (HATS.find(x => x[0] === h) || [0, 0, 99])[2] <= prof.lvl;
-  const myProfile = () => ({ name: prof.name, color: prof.color, hat: unlocked(prof.hat) ? prof.hat : 'none', lvl: prof.lvl });
+  const myProfile = () => ({ name: prof.name, color: prof.color, hat: unlocked(prof.hat) ? prof.hat : 'none', lvl: prof.lvl, sk: prof.build });
   const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function toast(msg, ms = 2600) {
@@ -32,7 +36,7 @@ const UI = (() => {
   }
   function show(name) {
     screen = name;
-    ['menu', 'lobby', 'results'].forEach(s => $(s).classList.toggle('hidden', s !== name));
+    ['menu', 'lobby', 'results', 'skills'].forEach(s => $(s).classList.toggle('hidden', s !== name));
     $('ingame').classList.toggle('hidden', name !== 'game' && name !== 'results');
     if (name !== 'game') hideCards();
   }
@@ -60,6 +64,9 @@ const UI = (() => {
     });
     $('btnOnline').onclick = () => { SFX.init(); SFX.click(); hostRoom(); };
     $('btnBot').onclick = () => { SFX.init(); SFX.click(); startBot(); };
+    $('btnSkills').onclick = () => { SFX.init(); SFX.click(); openSkills(); };
+    $('skClose').onclick = () => { SFX.click(); show('menu'); refreshProfile(); };
+    $('skReset').onclick = resetTree;
     // join a room someone else made: type its code, or paste the whole link
     const tryJoin = () => {
       const raw = $('joinCode').value.trim(), m = raw.match(/join=([A-Za-z0-9]+)/);
@@ -83,6 +90,7 @@ const UI = (() => {
       if (e.target.tagName === 'INPUT') return;
       if (e.code === 'KeyM') $('btnMute').click();
       if (e.code === 'Escape' && screen === 'game') $('btnLeave').click();
+      if (e.code === 'Escape' && screen === 'skills') $('skClose').click();
     });
     addEventListener('pointerdown', () => SFX.init(), { once: true });
   }
@@ -94,6 +102,8 @@ const UI = (() => {
     $('hatName').textContent = h ? h[1] : 'No hat';
     $('diff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d !== undefined ? +b.dataset.d === botLevel : +b.dataset.n === botCount));
     $('stWins').textContent = prof.wins; $('stStreak').textContent = prof.streak; $('stBest').textContent = prof.best;
+    $('skBadge').textContent = prof.sp; $('skBadge').classList.toggle('hidden', !prof.sp);
+    $('skCls').textContent = prof.build ? buildLabel(prof.build) : 'pick a class!';
   }
   let previewBounce = 0, lastMX = 0, lastMY = 0;
   addEventListener('mousemove', e => { lastMX = e.clientX; lastMY = e.clientY; });
@@ -167,7 +177,7 @@ const UI = (() => {
       if (!s) { html += `<div class="seat empty"><div class="blob"></div>${host ? 'Waiting for a friend…' : 'Open seat'}</div>`; continue; }
       const tag = s.owner === 'b' ? 'BOT · ' + ['EASY', 'NORMAL', 'HARD'][s.bl] : s.owner === 0 ? 'HOST' : 'PLAYER';
       const you = (host && s.owner === 0) || (!host && s.owner === Net.myId);
-      html += `<div class="seat${shownSeats.has(keyOf(s)) ? '' : ' new'}" style="border-color:${s.color}"><div class="blob" style="background:${s.color}"></div><div class="nm" style="color:${s.color}">${escapeHtml(s.name)}</div><div class="tag">${you ? 'YOU · ' : ''}${tag}</div>${host && s.owner !== 0 ? `<button class="kick" data-k="${k}" title="Remove">✕</button>` : ''}</div>`;
+      html += `<div class="seat${shownSeats.has(keyOf(s)) ? '' : ' new'}" style="border-color:${s.color}"><div class="blob" style="background:${s.color}"></div><div class="nm" style="color:${s.color}">${escapeHtml(s.name)}</div><div class="tag">${you ? 'YOU · ' : ''}${tag}</div>${s.sk && cleanBuild(s.sk) ? `<div class="bl">${escapeHtml(buildLabel(s.sk))}</div>` : ''}${host && s.owner !== 0 ? `<button class="kick" data-k="${k}" title="Remove">✕</button>` : ''}</div>`;
     }
     $('seats').innerHTML = html; shownSeats = now;
     $('seats').querySelectorAll('.kick').forEach(b => b.onclick = () => { SFX.click(); kickSeat(+b.dataset.k); });
@@ -248,7 +258,7 @@ const UI = (() => {
   function hostStart() {
     if (seats.length < 2) return;
     show('game');
-    startGame('online', { role: 'host', myId: 0, players: seats.map(s => ({ name: s.name, color: s.color, hat: s.hat, owner: s.owner, bl: s.bl })) });
+    startGame('online', { role: 'host', myId: 0, players: seats.map(s => ({ name: s.name, color: s.color, hat: s.hat, owner: s.owner, bl: s.bl, sk: s.sk })) });
   }
   // guest: the host started a match
   function enterMatch() {
@@ -387,6 +397,9 @@ const UI = (() => {
     const startLvl = prof.lvl, startXp = prof.xp;
     prof.xp += gain;
     while (prof.xp >= xpNeed(prof.lvl)) { prof.xp -= xpNeed(prof.lvl); prof.lvl++; }
+    // skill points: one per level gained, multiplied by the win streak (after this match), up to x5
+    const levels = prof.lvl - startLvl, mult = Math.min(STREAK_CAP, Math.max(1, prof.streak)), pts = levels * mult;
+    prof.sp += pts;
     save();
     setTimeout(() => {
       show('results');
@@ -408,8 +421,13 @@ const UI = (() => {
       $('btnRematch').classList.toggle('hidden', guest); $('btnLobby').classList.toggle('hidden', !online || guest);
       $('resWait').classList.toggle('hidden', !guest);
       $('btnRematch').textContent = 'Rematch'; $('btnMenu').textContent = online ? 'Leave' : 'Menu';
-      $('resUnlock').innerHTML = '';
+      $('resUnlock').innerHTML = ''; $('resSkill').innerHTML = '';
       animateXp(startLvl, startXp, gain);
+      if (pts) setTimeout(() => {
+        if (screen !== 'results') return;
+        $('resSkill').innerHTML = `<div class="lvlup" style="font-size:24px;margin-top:6px">⭐ +${pts} skill point${pts > 1 ? 's' : ''}${mult > 1 ? ` <span style="color:#ff8a3d">(${levels} level${levels > 1 ? 's' : ''} × ${mult} streak)</span>` : ''}</div><div style="font-size:13px;font-weight:800;opacity:.75">Spend ${pts > 1 ? 'them' : 'it'} in the 🌳 skill tree on the menu.</div>`;
+        SFX.pick();
+      }, 600 + Math.min(gain, 60) * 22 + 400);
     }, 1200);
     if (meWon) {
       SFX.win();
@@ -438,6 +456,121 @@ const UI = (() => {
     setTimeout(tick, 600);
   }
   function hideResults() { if (screen === 'results') show('game'); }
+
+  // ------------------------------------------------ skill tree
+  function openSkills() { show('skills'); renderSkills(); }
+  function setPts(bump) {
+    $('skPts').textContent = prof.sp;
+    if (bump) { const b = $('skPts'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    const m = Math.min(STREAK_CAP, Math.max(1, prof.streak + 1));
+    $('skMult').innerHTML = `Level up to earn points. Your <b>win streak</b> multiplies them (up to <span class="x">×${STREAK_CAP}</span>).<br>` +
+      `Streak now: <b>${prof.streak}</b> — win your next match and each level gives <span class="x">×${m}</span>.`;
+  }
+  function floatAt(el, text) {
+    const r = el.getBoundingClientRect(), w = $('skills').getBoundingClientRect(), k = w.width / W;
+    const f = document.createElement('div'); f.className = 'sk-float'; f.textContent = text;
+    f.style.left = ((r.left - w.left + r.width / 2) / k - 20) + 'px'; f.style.top = ((r.top - w.top) / k) + 'px';
+    $('skills').appendChild(f); setTimeout(() => f.remove(), 800);
+  }
+  function nodeHTML(n, rank, can, locked, cc, delay) {
+    const cls = rank >= n.max ? 'maxed' : can ? 'can' : locked ? 'locked' : '';
+    return `<button class="sk-node ${cls}" data-node="${n.id}" style="--cc:${cc};animation-delay:${delay}s"><div class="ni">${n.icon}</div><div class="nn">${n.name}</div>` +
+      `<div class="nd">${n.desc}${n.max > 1 ? ' per rank' : ''}</div><div class="pips">${Array.from({ length: n.max }, (_, k) => `<i class="${k < rank ? 'on' : ''}"></i>`).join('')}</div></button>`;
+  }
+  function renderSkills(boughtId) {
+    setPts();
+    const b = prof.build, body = $('skBody');
+    if (!b) {
+      body.innerHTML = `<div class="sk-classes">${CLASSES.map((c, k) => `<div class="sk-class" data-cls="${c.id}" style="--cc:${c.color};animation-delay:${k * 0.08}s">
+        <div class="ic">${c.icon}</div><h3>${c.name}</h3><div class="tg">${c.tag}</div>
+        <ul class="sk-list">${c.pros.map(x => `<li class="good">${x}</li>`).join('')}${c.cons.map(x => `<li class="bad">${x}</li>`).join('')}</ul>
+        <div class="subs">${c.subs.map(sb => `<div>${sb.icon} <b>${sb.name}</b> — ${sb.sig.name}</div>`).join('')}</div>
+        <div class="pick">Choose ${c.name}</div></div>`).join('')}</div>`;
+      body.querySelectorAll('.sk-class').forEach(el => {
+        el.onmouseenter = () => SFX.hover();
+        el.onclick = () => { prof.build = { c: el.dataset.cls, s: '', n: {} }; save(); SFX.levelUp(); toast(CLASS_BY_ID[el.dataset.cls].icon + ' You are now a ' + CLASS_BY_ID[el.dataset.cls].name + '!'); renderSkills(); };
+      });
+      $('skStats').innerHTML = '<span>Pick a class to start your tree. You can reset it any time and get every point back.</span>';
+      $('skReset').classList.add('hidden');
+      return;
+    }
+    $('skReset').classList.remove('hidden');
+    const c = CLASS_BY_ID[b.c], cp = classPoints(b), open = cp >= SUB_UNLOCK, sub = c.subs.find(x => x.id === b.s);
+    const rank = id => b.n[id] || 0;
+    let delay = 0; const d = () => (delay += 0.03);
+    body.innerHTML = `<div class="sk-tree" style="--cc:${c.color}">
+      <div class="sk-info"><div class="ic">${c.icon}</div><h3>${c.name}</h3><div class="tg">${c.tag}</div>
+        <ul class="sk-list">${c.pros.map(x => `<li class="good">${x}</li>`).join('')}${c.cons.map(x => `<li class="bad">${x}</li>`).join('')}</ul>
+        ${sub ? `<div class="sub-tag">${sub.icon} ${sub.name}</div>` : ''}
+        <div class="hint">Reset to change class: every point comes back.</div></div>
+      <div class="sk-main">
+        <div class="sk-row">${c.nodes.map(n => nodeHTML(n, rank(n.id), prof.sp > 0 && rank(n.id) < n.max, false, c.color, d())).join('')}</div>
+        <div class="sk-gate"><i style="width:${Math.min(100, 100 * cp / SUB_UNLOCK)}%"></i><span>${open ? (sub ? '🔓 Subclass: ' + sub.name : '🔓 Subclass unlocked — choose one below!') : `🔒 Spend ${SUB_UNLOCK} points on ${c.name} skills to unlock a subclass (${cp}/${SUB_UNLOCK})`}</span></div>
+        <div class="sk-subs">${c.subs.map(sb => {
+          const chosen = sub === sb, other = sub && !chosen, can = open && !sub && prof.sp >= SUB_COST;
+          return `<div class="sk-sub ${chosen ? 'chosen' : ''} ${other ? 'other' : ''}">
+            <div class="sh"><span class="si">${sb.icon}</span><div><b>${sb.name}</b><small>${sb.tag}</small></div>
+              ${!sub ? `<button class="choose" data-sub="${sb.id}" ${can ? '' : 'disabled'}>${open ? `Choose · ${SUB_COST} ⭐` : '🔒 Locked'}</button>` : ''}</div>
+            <div class="sk-sig"><b>★ ${sb.sig.name}</b>${sb.sig.desc}</div>
+            <div class="sk-row">${sb.nodes.map(n => nodeHTML(n, rank(n.id), chosen && prof.sp > 0 && rank(n.id) < n.max, !chosen, c.color, d())).join('')}</div></div>`;
+        }).join('')}</div>
+      </div></div>`;
+    body.querySelectorAll('.sk-node').forEach(el => {
+      if (el.dataset.node === boughtId) { el.classList.add('bought'); el.style.animationDelay = '0s'; }
+      if (!boughtId) return;
+      el.style.animation = el.dataset.node === boughtId ? '' : 'none';
+    });
+    body.querySelectorAll('.sk-node.can').forEach(el => {
+      el.onmouseenter = () => SFX.hover();
+      el.onclick = () => {
+        if (prof.sp <= 0) return;
+        const id = el.dataset.node;
+        prof.sp--; b.n[id] = (b.n[id] || 0) + 1; prof.build = cleanBuild(b); save();
+        SFX.point(); floatAt(el, '+1');
+        const before = classPoints(b) - 1;
+        renderSkills(id); setPts(true);
+        if (before < SUB_UNLOCK && classPoints(prof.build) >= SUB_UNLOCK) { SFX.levelUp(); toast('🔓 Subclasses unlocked!'); }
+      };
+    });
+    body.querySelectorAll('.choose:not([disabled])').forEach(el => {
+      el.onclick = () => {
+        if (prof.sp < SUB_COST) return;
+        prof.sp -= SUB_COST; b.s = el.dataset.sub; prof.build = cleanBuild(b); save();
+        const sb = c.subs.find(x => x.id === b.s);
+        SFX.levelUp(); toast(sb.icon + ' ' + sb.name + ': ' + sb.sig.name + ' unlocked!');
+        renderSkills(); setPts(true);
+      };
+    });
+    renderSkillStats();
+  }
+  // what the build does to your stats, compared with no build
+  function renderSkillStats() {
+    const s0 = computeStats([]), s1 = computeStats([], prof.build);
+    const row = (label, a, b2, fmt, higherBetter = true) => {
+      if (Math.abs(a - b2) < 1e-6) return `<span>${label} ${fmt(b2)}</span>`;
+      const good = (b2 > a) === higherBetter;
+      return `<span class="${good ? 'up' : 'dn'}">${label} ${fmt(b2)} ${b2 > a ? '▲' : '▼'}</span>`;
+    };
+    const i = v => Math.round(v), pct = v => Math.round(v * 100) + '%', f1 = v => v.toFixed(1);
+    const parts = [
+      row('HP', s0.maxhp, s1.maxhp, i), row('Speed', s0.speed, s1.speed, i), row('Damage', s0.dmg, s1.dmg, i),
+      row('Shots/s', 1 / s0.rate, 1 / s1.rate, f1), row('Ammo', s0.ammo, s1.ammo, i), row('Reload', s0.reload, s1.reload, v => v.toFixed(2) + 's', false),
+      row('Bullet speed', s0.bspeed, s1.bspeed, i), row('Block cooldown', s0.blockCd, s1.blockCd, v => v.toFixed(1) + 's', false),
+    ];
+    const extra = [['Armor', 'armor', pct], ['Dodge', 'dodge', pct], ['Crit', 'crit', pct], ['Lifesteal', 'lifesteal', pct], ['Bounces', 'bounces', i], ['Explosions', 'explode', i], ['Air jumps', 'airJumps', i], ['Regen/s', 'regen', i], ['Splits', 'split', i]];
+    for (const [l, k, fmt] of extra) if (s1[k] !== s0[k]) parts.push(row(l, s0[k], s1[k], fmt));
+    if (s1.homing > s0.homing) parts.push('<span class="up">Homing ▲</span>');
+    if (s1.poison > s0.poison) parts.push(`<span class="up">Poison ${pct(s1.poison)} ▲</span>`);
+    if (s1.slow > s0.slow) parts.push(`<span class="up">Slow ${pct(s1.slow)} ▲</span>`);
+    for (const [l, k] of [['Reflect', 'reflect'], ['Blink', 'blink'], ['Shockwave', 'shock'], ['Ghost rounds', 'ghost']]) if (s1[k] && !s0[k]) parts.push(`<span class="up">${l} ✓</span>`);
+    $('skStats').innerHTML = parts.join('');
+  }
+  function resetTree() {
+    if (!prof.build) return;
+    if (!confirm('Reset your skill tree? You get all ' + buildSpent(prof.build) + ' points back and can pick a new class.')) return;
+    prof.sp += buildSpent(prof.build); prof.build = null; save();
+    SFX.flip(); renderSkills(); setPts(true);
+  }
 
   function init() {
     buildMenu(); refreshProfile();

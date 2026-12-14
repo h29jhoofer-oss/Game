@@ -74,6 +74,19 @@ spiked flails that swing or spin on a chain. Hazards hurt everyone, so knock peo
 
 Gamepads work too. Winning earns XP, and levelling up unlocks hats.
 
+**Skill tree** (🌳 button on the menu). Every level you gain gives skill points equal to your win
+streak, from ×1 up to ×5, so a 4-win streak turns one level into 4 points. Profiles from before the
+tree get one point per level they already had. Pick one of four classes (free); spend 4 points in
+its tree to unlock its two subclasses, and choosing one costs 2 more. Reset any time to get every
+point back. Your build goes with you into online matches.
+
+| Class | Strengths | Weaknesses | Subclasses |
+|---|---|---|---|
+| 🎯 Gunslinger | fire rate, bullet speed | less HP | 🔭 Sharpshooter (critical hits) · 🤠 Desperado (extra bullet per shot) |
+| 🛡️ Bruiser | +30% HP, armor | slower, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) |
+| 🌀 Trickster | speed, extra air jump | −20% HP | 👻 Phantom (blink, dodge) · 🧪 Saboteur (poison, slow) |
+| ✨ Arcanist | bounces, homing | less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) |
+
 Online play uses WebRTC through [PeerJS](https://peerjs.com) (MIT, bundled in `scrappers/`) and its
 free public matchmaking server. Some school or office networks block that. When the direct link
 can't be made, the game switches by itself to a backup relay: messages go through free public MQTT
