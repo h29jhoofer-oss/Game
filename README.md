@@ -93,7 +93,9 @@ Gamepads work too. Winning earns XP, and levelling up unlocks hats.
 **Skill tree** (🌳 button on the menu). Every level you gain gives skill points equal to your win
 streak, from ×1 up to ×5, so a 4-win streak turns one level into 4 points. Profiles from before the
 tree get one point per level they already had. Pick one of eight classes (free); spend 4 points in
-its tree to unlock its four subclasses, and choosing one costs 2 more. Reset any time to get every
+its tree to unlock its four subclasses, and choosing one costs 2 more. Max out every skill in your
+subclass and you can add another one (2 points each, all four if you like); your first subclass
+keeps setting your look. Reset any time to get every
 point back. Your build goes with you into online matches, and it changes how your scrapper looks:
 each class has its own gear and weapon (revolver and bandolier, armor and hand cannon, mask, scarf and
 crossbow, or orbiting motes and a wand), and each subclass adds something more, like the

@@ -15,6 +15,7 @@ const UI = (() => {
   let duos = localStorage.getItem('scr_duos') === '1';
   // online duos: 0 off, then the three ways to split four seats into two pairs
   let duoMode = 0;
+  const GIFTS = { BIRDDOG50: { id: 'bd50', sp: 50 } };
   const PAIRINGS = [null, [0, 0, 1, 1], [0, 1, 0, 1], [0, 1, 1, 0]];
   let screen = 'menu';
   let seats = [];             // lobby: [{ owner, name, color, hat, bl }]
@@ -519,24 +520,24 @@ const UI = (() => {
       return;
     }
     $('skReset').classList.remove('hidden');
-    const c = CLASS_BY_ID[b.c], cp = classPoints(b), open = cp >= SUB_UNLOCK, sub = c.subs.find(x => x.id === b.s);
+    const c = CLASS_BY_ID[b.c], cp = classPoints(b), open = cp >= SUB_UNLOCK, subs = subsOf(b), sub = subs[0], more = canAddSub(b);
     const rank = id => b.n[id] || 0;
     let delay = 0; const d = () => (delay += 0.03);
     body.innerHTML = `<div class="sk-tree" style="--cc:${c.color}">
       <div class="sk-info"><canvas class="sk-av big" width="400" height="300" data-c="${c.id}" data-s="${b.s}" data-n="1"></canvas><h3>${c.icon} ${c.name}</h3><div class="tg">${c.tag}</div>
         <ul class="sk-list">${c.pros.map(x => `<li class="good">${x}</li>`).join('')}${c.cons.map(x => `<li class="bad">${x}</li>`).join('')}</ul>
-        ${sub ? `<div class="sub-tag">${sub.icon} ${sub.name}</div>` : ''}
+        ${subs.map(sb => `<div class="sub-tag">${sb.icon} ${sb.name}${subMaxed(b, sb) ? ' ✓' : ''}</div>`).join('')}
         <div class="hint">Reset to change class: every point comes back.</div></div>
       <div class="sk-main">
         <div class="sk-row">${c.nodes.map(n => nodeHTML(n, rank(n.id), prof.sp > 0 && rank(n.id) < n.max, false, c.color, d())).join('')}</div>
-        <div class="sk-gate"><i style="width:${Math.min(100, 100 * cp / SUB_UNLOCK)}%"></i><span>${open ? (sub ? '🔓 Subclass: ' + sub.name : '🔓 Subclass unlocked — choose one below!') : `🔒 Spend ${SUB_UNLOCK} points on ${c.name} skills to unlock a subclass (${cp}/${SUB_UNLOCK})`}</span></div>
+        <div class="sk-gate"><i style="width:${Math.min(100, 100 * cp / SUB_UNLOCK)}%"></i><span>${open ? (!sub ? '🔓 Subclass unlocked — choose one below!' : more ? (subs.length === c.subs.length ? '' : '⭐ Maxed out! Add another subclass below') : subs.length === c.subs.length ? '👑 Every subclass mastered' : '🔓 ' + subs.map(x => x.name).join(' + ') + ' — max it out to add another subclass') : `🔒 Spend ${SUB_UNLOCK} points on ${c.name} skills to unlock a subclass (${cp}/${SUB_UNLOCK})`}</span></div>
         <div class="sk-subs">${c.subs.map(sb => {
-          const chosen = sub === sb, other = sub && !chosen, can = open && !sub && prof.sp >= SUB_COST;
+          const chosen = subs.includes(sb), other = sub && !chosen && !more, can = more && !chosen && prof.sp >= SUB_COST;
           return `<div class="sk-sub ${chosen ? 'chosen' : ''} ${other ? 'other' : ''}">
             <div class="sh"><span class="si">${sb.icon}</span><div><b>${sb.name}</b><small>${sb.tag}</small></div></div>
             <div class="sk-sig"><b>★ ${sb.sig.name}</b>${sb.sig.desc}</div>
             <div class="sk-row">${sb.nodes.map(n => nodeHTML(n, rank(n.id), chosen && prof.sp > 0 && rank(n.id) < n.max, !chosen, c.color, d())).join('')}</div>
-            ${!sub ? `<button class="choose" data-sub="${sb.id}" ${can ? '' : 'disabled'}>${open ? `Choose · ${SUB_COST} ★` : '🔒 Locked'}</button>` : ''}</div>`;
+            ${!chosen ? `<button class="choose" data-sub="${sb.id}" ${can ? '' : 'disabled'}>${!open ? '🔒 Locked' : sub && !more ? '🔒 Max yours first' : `${sub ? 'Add' : 'Choose'} · ${SUB_COST} ★`}</button>` : ''}</div>`;
         }).join('')}</div>
       </div></div>`;
     body.querySelectorAll('.sk-node').forEach(el => {
@@ -548,18 +549,21 @@ const UI = (() => {
       el.onmouseenter = () => SFX.hover();
       el.onclick = () => {
         if (prof.sp <= 0) return;
-        const id = el.dataset.node, before = classPoints(b);
+        const id = el.dataset.node, before = classPoints(b), couldAdd = canAddSub(b);
         prof.sp--; b.n[id] = (b.n[id] || 0) + 1; prof.build = cleanBuild(b); save();
         SFX.point(); floatAt(el, '+1');
         renderSkills(id); setPts(true);
         if (before < SUB_UNLOCK && classPoints(prof.build) >= SUB_UNLOCK) { SFX.levelUp(); toast('🔓 Subclasses unlocked!'); }
+        else if (!couldAdd && subsOf(prof.build).length && canAddSub(prof.build)) { SFX.levelUp(); toast('⭐ Subclass maxed! You can add another one'); }
       };
     });
     body.querySelectorAll('.choose:not([disabled])').forEach(el => {
       el.onclick = () => {
         if (prof.sp < SUB_COST) return;
-        prof.sp -= SUB_COST; b.s = el.dataset.sub; prof.build = cleanBuild(b); save();
-        const sb = c.subs.find(x => x.id === b.s);
+        if (!canAddSub(b)) return;
+        prof.sp -= SUB_COST; if (b.s) b.x = [...(b.x || []), el.dataset.sub]; else b.s = el.dataset.sub;
+        prof.build = cleanBuild(b); save();
+        const sb = c.subs.find(x => x.id === el.dataset.sub);
         SFX.levelUp(); toast(sb.icon + ' ' + sb.name + ': ' + sb.sig.name + ' unlocked!');
         renderSkills(); setPts(true);
       };
@@ -613,6 +617,14 @@ const UI = (() => {
     buildMenu(); refreshProfile();
     const q = new URLSearchParams(location.search);
     const code = (q.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    // a gift link (?gift=CODE) adds skill points once per browser
+    const gift = GIFTS[(q.get('gift') || '').toUpperCase()];
+    if (q.has('gift')) { q.delete('gift'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
+    prof.gifts = prof.gifts || [];
+    if (gift && !prof.gifts.includes(gift.id)) {
+      prof.gifts.push(gift.id); prof.sp += gift.sp; save(); refreshProfile();
+      setTimeout(() => { SFX.levelUp(); toast('🎁 +' + gift.sp + ' skill points! Spend them in the skill tree.', 5000); }, 600);
+    }
     attract();
     if (code) joinRoom(code); else show('menu');
     if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) toast('SCRAPPERS plays best on a computer with a mouse (or a gamepad).', 6000);

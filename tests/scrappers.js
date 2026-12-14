@@ -105,6 +105,17 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check("Guardian's Shield Burst blasts nearby enemies", await sk.evaluate(`(()=>{
     const st = computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1 } }), st0 = computeStats([], { c: 'bru', s: 'guard', n: {} });
     return st.blockBlast === 20 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 40 && 40 < 50; })()`));
+  check('a maxed subclass lets you add another', await sk.evaluate(`(()=>{
+    const cls = { b_skin: 3, b_hide: 1 }, one = { c: 'bru', s: 'bers', x: [], n: { ...cls, be_rage: 3, be_frenzy: 3 } };
+    const maxed = { ...one, n: { ...one.n, be_reck: 3 } }, two = cleanBuild({ ...maxed, x: ['thorn', 'nope', 'bers'] });
+    return !canAddSub(one) && canAddSub(maxed) && JSON.stringify(two.x) === '["thorn"]' && buildSpent(two) === 4 + 9 + 2 * SUB_COST
+      && computeStats([], two).thorns > computeStats([], maxed).thorns && computeStats([], two).lifesteal === computeStats([], maxed).lifesteal
+      && buildLabel(two).includes('+1') && cleanBuild({ c: 'bru', s: '', x: ['thorn'], n: {} }).x.length === 0; })()`));
+  const gp = await open(ctx, BASE + '?gift=birddog50');
+  const gsp = await gp.evaluate(`UI.prof().sp`);
+  await gp.goto(BASE + '?gift=BIRDDOG50'); await gp.waitForTimeout(300);
+  check('the gift link adds 50 points once', gsp >= 50 && await gp.evaluate(`UI.prof().sp === ${gsp} && !location.search.includes('gift')`));
+  await gp.close();
   sk.on('dialog', d => d.accept());
   await sk.evaluate(`document.getElementById('skReset').click()`);
   check('reset gives every point back', await until(sk, `UI.prof().sp===8 && UI.prof().build===null && document.querySelectorAll('.sk-class').length===CLASSES.length`));
