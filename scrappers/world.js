@@ -11,11 +11,17 @@
 //   crumbles: rects of wooden boards that break when stood on and grow back
 //   spikes:   ri = index of the block they sit on, side 'up' (on top) or 'down' (under it), f0..f1 = span
 //   flails:   x,y = pivot, len = chain, mode 'spin' or 'swing' (amp = radians), per, ph
+//   saws:     x,y = centre, dx/dy = travel, R = radius, per, ph (a spinning blade on a rail)
+//   lasers:   x,y = emitter, len, dir 'h' or 'v', per, on = share of the cycle it fires, ph (cycle offset 0..1)
+//   crushers: x,w = column, top/bot = where its bottom edge rests / slams to, per, ph
+//   jets:     x,y = vent on a floor, h = flame height, per, ph
+//   lava:     x,w = pit, y = surface, amp = how far it rises and falls, per
 const MAP_FX = [
   { // The Plaza
     movers: [{ r: [560, 170, 160, 20], dx: 300, dy: 0, per: 7 }],
     crumbles: [[40, 470, 130, 20], [1110, 470, 130, 20]],
     spikes: [], flails: [],
+    jets: [{ x: 640, y: 600, h: 150, per: 5, ph: 0.3 }],
   },
   { // The Gap
     movers: [],
@@ -59,7 +65,39 @@ const MAP_FX = [
     spikes: [{ ri: 0, side: 'up', f0: 0.42, f1: 0.58 }],
     flails: [],
   },
+  { // Sawmill
+    movers: [], crumbles: [[40, 470, 120, 20], [1120, 470, 120, 20]], spikes: [], flails: [],
+    saws: [{ x: 640, y: 620, dx: 300, dy: 0, R: 34, per: 5 }, { x: 640, y: 440, dx: 0, dy: 70, R: 26, per: 3.5, ph: 1 }],
+  },
+  { // Laser Grid
+    movers: [], crumbles: [], spikes: [], flails: [],
+    lasers: [
+      { x: 140, y: 598, len: 1000, dir: 'h', per: 5.5, on: 0.22, ph: 0.45 },
+      { x: 640, y: 40, len: 360, dir: 'v', per: 4, on: 0.35, ph: 0.5 },
+      { x: 140, y: 372, len: 1000, dir: 'h', per: 4.6, on: 0.3, ph: 0.75 },
+    ],
+  },
+  { // The Forge
+    movers: [], crumbles: [], spikes: [], flails: [],
+    lava: [{ x: 480, w: 320, y: 668, amp: 28, per: 6 }],
+    crushers: [{ x: 220, w: 100, top: 180, bot: 460, per: 4.5, ph: 0.1 }, { x: 960, w: 100, top: 180, bot: 460, per: 4.5, ph: 0.6 }],
+    jets: [{ x: 400, y: 620, h: 190, per: 4, ph: 0.3 }, { x: 880, y: 620, h: 190, per: 4, ph: 0.8 }],
+  },
+  { // Spike Pit
+    movers: [], crumbles: [],
+    spikes: [{ ri: 0, side: 'up', f0: 0.3, f1: 0.7 }],
+    flails: [{ x: 280, y: 180, len: 100, mode: 'spin', per: 4 }, { x: 1000, y: 180, len: 100, mode: 'spin', per: 4, ph: Math.PI }],
+    saws: [{ x: 640, y: 560, dx: 170, dy: 0, R: 24, per: 3.2 }],
+  },
+  { // Reactor
+    movers: [], crumbles: [], spikes: [], flails: [],
+    lasers: [{ x: 500, y: 40, len: 580, dir: 'v', per: 3.6, on: 0.3, ph: 0.4 }, { x: 780, y: 40, len: 580, dir: 'v', per: 3.6, on: 0.3, ph: 0.9 }],
+    jets: [{ x: 640, y: 620, h: 230, per: 3.8, ph: 0.2 }],
+  },
 ];
+const LASER_WARN = 0.8, JET_WARN = 0.9, JET_DUR = 1.0, JET_W = 22, CRUSH_H = 44;
+// where in its cycle (0..1) a timed trap is
+const cyc = (per, ph) => (((G.mapT / per + (ph || 0)) % 1) + 1) % 1;
 const SPIKE_H = 18, FLAIL_R = 24;
 
 // Called by buildArena with its coordinate transforms, before reachability fixes and spawns.
@@ -74,16 +112,31 @@ function buildFeatures(a, mi, tx, ty, s, sy) {
     return { x, w, y: sp.side === 'up' ? rc[1] : rc[1] + rc[3], dir: sp.side === 'up' ? -1 : 1 };
   });
   a.flails = (fx.flails || []).map(f => ({ x: tx(f.x), y: ty(f.y), len: f.len * sy, mode: f.mode, amp: f.amp || 1, per: f.per, ph: f.ph || 0 }));
+  a.saws = (fx.saws || []).map(w => ({ x: tx(w.x), y: ty(w.y), dx: w.dx * s, dy: w.dy * sy, R: w.R, per: w.per, ph: w.ph || 0 }));
+  a.lasers = (fx.lasers || []).map(l => l.dir === 'h'
+    ? { dir: 'h', x0: tx(l.x), x1: tx(l.x + l.len), y0: ty(l.y), y1: ty(l.y), per: l.per, on: l.on, ph: l.ph || 0 }
+    : { dir: 'v', x0: tx(l.x), x1: tx(l.x), y0: ty(l.y), y1: ty(l.y + l.len), per: l.per, on: l.on, ph: l.ph || 0 });
+  a.crushers = (fx.crushers || []).map(k => ({ x: tx(k.x + k.w / 2) - k.w / 2, w: k.w, top: ty(k.top), bot: ty(k.bot), per: k.per, ph: k.ph || 0 }));
+  a.jets = (fx.jets || []).map(j => ({ x: tx(j.x), y: ty(j.y), h: j.h * sy, per: j.per, ph: j.ph || 0 }));
+  a.lava = (fx.lava || []).map(l => ({ x0: tx(l.x), x1: tx(l.x + l.w), y: ty(l.y), amp: l.amp * sy, per: l.per }));
   // space that new stepping stones must stay clear of
   a.keepOut = [
     ...a.movers.map(m => [m.r[0] - Math.abs(m.dx), m.r[1] - Math.abs(m.dy), m.r[2] + 2 * Math.abs(m.dx), m.r[3] + 2 * Math.abs(m.dy)]),
     ...a.crumbles,
     ...a.flails.map(f => [f.x - f.len - FLAIL_R, f.y - f.len - FLAIL_R, 2 * (f.len + FLAIL_R), 2 * (f.len + FLAIL_R)]),
+    ...a.saws.map(w => [w.x - Math.abs(w.dx) - w.R, w.y - Math.abs(w.dy) - w.R, 2 * (Math.abs(w.dx) + w.R), 2 * (Math.abs(w.dy) + w.R)]),
+    ...a.crushers.map(k => [k.x, 0, k.w, k.bot]),
+    ...a.jets.map(j => [j.x - JET_W - 20, j.y - j.h, 2 * JET_W + 40, j.h]),
+    ...a.lava.map(l => [l.x0, l.y - l.amp - 30, l.x1 - l.x0, a.WH]),
   ];
 }
 // spots on top of spikes are not places to stand (used by spawns and bot routes)
+// (and inside a flame vent, under a crusher or over lava)
 function spotOnSpikes(a, x, y, r) {
-  return (a.spikes || []).some(sp => sp.dir < 0 && x + r > sp.x - 6 && x - r < sp.x + sp.w + 6 && Math.abs(y + r + 2 - sp.y) < 8);
+  return (a.spikes || []).some(sp => sp.dir < 0 && x + r > sp.x - 6 && x - r < sp.x + sp.w + 6 && Math.abs(y + r + 2 - sp.y) < 8)
+    || (a.jets || []).some(j => Math.abs(x - j.x) < JET_W + r + 8 && y < j.y && y > j.y - j.h - r)
+    || (a.crushers || []).some(k => x + r > k.x - 6 && x - r < k.x + k.w + 6 && y < k.bot + 10)
+    || (a.lava || []).some(l => x + r > l.x0 && x - r < l.x1 && y + r > l.y - l.amp - 20);
 }
 
 // ---------------------------------------------------------------- round state
@@ -93,6 +146,11 @@ function resetWorld() {
   G.crumbles = (m.crumbles || []).map((r, k) => ({ k, rc: r.slice(), st: 0, t: 0, pop: 0, wob: 0 }));
   G.flails = (m.flails || []).map(f => Object.assign({}, f, { bx: f.x, by: f.y + f.len, vx: 0, vy: 0, trail: [] }));
   G.spikes = m.spikes || [];
+  G.saws = (m.saws || []).map(w => Object.assign({}, w, { cx: w.x, cy: w.y, rot: 0 }));
+  G.lasers = (m.lasers || []).map(l => Object.assign({}, l, { st: 0, was: 0 }));
+  G.crushers = (m.crushers || []).map(k => Object.assign({}, k, { yb: k.top, st: 0, was: 0 }));
+  G.jets = (m.jets || []).map(j => Object.assign({}, j, { st: 0, was: 0 }));
+  G.lava = (m.lava || []).map(l => Object.assign({}, l, { sy: l.y }));
   G.holes = []; G.strikes = [];
   placeWorld(0);
 }
@@ -109,6 +167,17 @@ function placeWorld(dt) {
     if (dt > 0) { f.vx = (nx - f.bx) / dt; f.vy = (ny - f.by) / dt; }
     f.bx = nx; f.by = ny; f.ang = a;
   }
+  for (const w of G.saws) { const q = Math.sin(TAU * t / w.per + w.ph); w.cx = w.x + w.dx * q; w.cy = w.y + w.dy * q; w.rot = t * 14; }
+  for (const l of G.lasers) { const u = cyc(l.per, l.ph); l.st = u < l.on ? 2 : u > 1 - LASER_WARN / l.per ? 1 : 0; }
+  for (const k of G.crushers) {
+    const u = cyc(k.per, k.ph);
+    if (u < 0.5) { k.yb = k.top; k.st = u > 0.32 ? 1 : 0; }
+    else if (u < 0.56) { const q = (u - 0.5) / 0.06; k.yb = lerp(k.top, k.bot, q * q); k.st = 2; }
+    else if (u < 0.75) { k.yb = k.bot; k.st = u < 0.62 ? 2 : 3; }
+    else { k.yb = lerp(k.bot, k.top, (u - 0.75) / 0.25); k.st = 0; }
+  }
+  for (const j of G.jets) { const u = cyc(j.per, j.ph); j.st = u < JET_DUR / j.per ? 2 : u > 1 - JET_WARN / j.per ? 1 : 0; }
+  for (const l of G.lava) l.sy = l.y + l.amp * Math.sin(TAU * t / l.per);
   G.solids = G.map.rects.concat(G.movers.map(m => m.rc), G.crumbles.filter(c => c.st < 2).map(c => c.rc));
 }
 const solids = () => G.solids || G.map.rects;
@@ -140,7 +209,20 @@ function updateWorld(dt) {
       if (c.t <= 0 && !G.players.some(p => p.alive && !p.gone && boxHit(p.x, p.y, p.st.size, c.rc))) { c.st = 0; c.pop = 1; placeWorld(0); }
     }
   }
-  // spikes and flails hurt the players this machine runs
+  // sounds and sparks as the timed traps change state
+  for (const l of G.lasers) { if (l.st === 2 && l.was !== 2 && G.phase === 'fight') sfx('zap'); l.was = l.st; }
+  for (const k of G.crushers) {
+    if (k.yb >= k.bot - 0.5 && k.was !== 9) { k.was = 9; if (G.phase === 'fight') { sfx('slam'); shake(5); } dust(k.x + k.w / 2, k.bot, 8); }
+    else if (k.yb < k.bot - 0.5 && k.was === 9) k.was = 0;
+  }
+  for (const j of G.jets) {
+    if (j.st === 2 && j.was !== 2 && G.phase === 'fight') sfx('whoosh');
+    if (j.st === 1 && Math.random() < dt * 14) part({ x: j.x + rand(-JET_W, JET_W), y: j.y - 4, vx: rand(-20, 20), vy: rand(-90, -40), life: 0.7, max: 0.7, size: rand(4, 8), color: '#6b6570', type: 'smoke', grav: -60, drag: 0.95 });
+    if (j.st === 2 && Math.random() < dt * 40) part({ x: j.x + rand(-JET_W * 0.7, JET_W * 0.7), y: j.y - rand(0, j.h * 0.8), vx: rand(-40, 40), vy: rand(-420, -200), life: 0.4, max: 0.4, size: rand(5, 10), color: Math.random() < 0.5 ? '#ffb02e' : '#ff6a2a', type: 'fire', drag: 0.92 });
+    j.was = j.st;
+  }
+  for (const l of G.lava) if (Math.random() < dt * 6) part({ x: rand(l.x0 + 10, l.x1 - 10), y: l.sy, vx: rand(-30, 30), vy: rand(-260, -120), life: 0.7, max: 0.7, size: rand(3, 6), color: Math.random() < 0.5 ? '#ffb02e' : '#ff5c2a', type: 'dot', grav: 700 });
+  // spikes, flails and the other traps hurt the players this machine runs
   for (const p of G.players) {
     if (p.ctrl === 'remote' || !p.alive || p.gone) continue;
     p.hazT = (p.hazT || 0) - dt;
@@ -160,15 +242,47 @@ function updateWorld(dt) {
       hazardHit(p, 26, dx / d * k, dy / d * k - 450, f.bx + dx / d * FLAIL_R, f.by + dy / d * FLAIL_R);
       break;
     }
+    if (p.hazT > 0) continue;
+    trapHit(p, r);
   }
   updateHoles(dt);
   updateStrikes(dt);
   updateRams(dt);
 }
-function hazardHit(p, dmg, kx, ky, x, y) {
+// saws, lasers, crushers, flame jets and lava (one hit at most per check)
+function trapHit(p, r) {
+  for (const w of G.saws) {
+    const dx = p.x - w.cx, dy = p.y - w.cy, d = Math.hypot(dx, dy) || 1;
+    if (d > w.R + r * 0.85) continue;
+    return hazardHit(p, 24, dx / d * 900, Math.min(dy / d * 900, 0) - 500, w.cx + dx / d * w.R, w.cy + dy / d * w.R);
+  }
+  for (const l of G.lasers) {
+    if (l.st !== 2) continue;
+    const hit = l.dir === 'h' ? p.x + r > l.x0 && p.x - r < l.x1 && Math.abs(p.y - l.y0) < r + 5 : p.y + r > l.y0 && p.y - r < l.y1 && Math.abs(p.x - l.x0) < r + 5;
+    if (!hit) continue;
+    sfx('zap');
+    return hazardHit(p, 20, l.dir === 'v' ? (p.x < l.x0 ? -700 : 700) : 0, l.dir === 'h' ? -900 : -300, l.dir === 'v' ? l.x0 : p.x, l.dir === 'h' ? l.y0 : p.y, '#ff3df0');
+  }
+  for (const k of G.crushers) {
+    if (k.st < 2 || p.x + r * 0.8 < k.x || p.x - r * 0.8 > k.x + k.w || p.y + r < k.yb - CRUSH_H || p.y - r > k.yb + 10) continue;
+    return hazardHit(p, 34, (p.x < k.x + k.w / 2 ? -1 : 1) * 1100, -350, p.x, k.yb);
+  }
+  for (const j of G.jets) {
+    if (j.st !== 2 || Math.abs(p.x - j.x) > JET_W + r * 0.7 || p.y + r < j.y - j.h || p.y - r > j.y) continue;
+    return hazardHit(p, 18, (p.x < j.x ? -1 : 1) * 250, -1150, p.x, p.y + r * 0.5, '#ff8a2a');
+  }
+  for (const l of G.lava) {
+    if (p.x < l.x0 || p.x > l.x1 || p.y + r < l.sy) continue;
+    p.vy = Math.min(p.vy, 0);
+    hazardHit(p, 30, 0, -900, p.x, l.sy, '#ff8a2a');
+    p.vy = Math.min(p.vy, -1250); sfx('whoosh');
+    return;
+  }
+}
+function hazardHit(p, dmg, kx, ky, x, y, col) {
   p.hazT = 0.55;
-  burst(x, y, 14, ['#ffffff', '#ff4f6a', '#ffd0d8'], 420, { type: 'spark', lmin: 0.1, lmax: 0.3 });
-  ring(x, y, 6, 46, '#ff4f6a', 0.3, 4);
+  burst(x, y, 14, ['#ffffff', col || '#ff4f6a', '#ffd0d8'], 420, { type: 'spark', lmin: 0.1, lmax: 0.3 });
+  ring(x, y, 6, 46, col || '#ff4f6a', 0.3, 4);
   shake(6); sfx('spike');
   hurtLocal(p, dmg, p.lastHurtBy, kx, ky, {});
 }
@@ -315,6 +429,18 @@ function drawWorldBack() {
     for (const sg of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sg * mv.dx, cy + sg * mv.dy, 5, 0, TAU); ctx.setLineDash([]); ctx.stroke(); ctx.setLineDash([6, 10]); }
   }
   ctx.restore();
+  // saw rails and blades sit behind the blocks, so floor saws look sunk into the floor
+  for (const w of G.saws) {
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 4; ctx.setLineDash([2, 8]);
+    ctx.beginPath(); ctx.moveTo(w.x - w.dx, w.y - w.dy); ctx.lineTo(w.x + w.dx, w.y + w.dy); ctx.stroke(); ctx.restore();
+    drawSaw(w.cx, w.cy, w.R, w.rot);
+  }
+  // crusher pistons hang from the ceiling
+  for (const k of G.crushers) {
+    const cx = k.x + k.w / 2, yTop = k.yb - CRUSH_H;
+    ctx.fillStyle = '#5d6474'; ctx.fillRect(cx - 9, -2000, 18, yTop + 2000);
+    ctx.fillStyle = '#8b93a5'; ctx.fillRect(cx - 4, -2000, 4, yTop + 2000);
+  }
   // flail chains and pivots (behind blocks)
   for (const f of G.flails) {
     const n = Math.max(4, Math.round(f.len / 18));
@@ -382,6 +508,71 @@ function drawWorldFront() {
       ctx.fillStyle = '#ff4f6a'; ctx.beginPath(); ctx.arc(tipX, tipY, 1.8, 0, TAU); ctx.fill();
     }
   }
+  // lava pits
+  for (const l of G.lava) {
+    const w = l.x1 - l.x0;
+    const g = ctx.createLinearGradient(0, l.sy, 0, l.sy + 120); g.addColorStop(0, '#ffb02e'); g.addColorStop(0.25, '#ff5c2a'); g.addColorStop(1, '#8a1a10');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(l.x0, l.sy);
+    for (let x = 0; x <= w; x += 12) ctx.lineTo(l.x0 + x, l.sy + Math.sin(G.time * 3 + x * 0.05) * 4);
+    ctx.lineTo(l.x1, G.map.WH + 200); ctx.lineTo(l.x0, G.map.WH + 200); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.globalAlpha = mapIn * (0.3 + 0.1 * Math.sin(G.time * 4));
+    const gl = ctx.createLinearGradient(0, l.sy - 70, 0, l.sy); gl.addColorStop(0, 'rgba(255,140,40,0)'); gl.addColorStop(1, 'rgba(255,140,40,0.6)');
+    ctx.fillStyle = gl; ctx.fillRect(l.x0, l.sy - 70, w, 70); ctx.restore();
+    ctx.fillStyle = 'rgba(255,240,180,0.8)';
+    for (let k = 0; k < 5; k++) { const bx = l.x0 + ((k * 97 + G.time * 23) % w), ph = (G.time * 0.9 + k * 0.37) % 1; ctx.beginPath(); ctx.arc(bx, l.sy + 6 - ph * 4, 2 + ph * 4, 0, TAU); ctx.fill(); }
+  }
+  // flame vents
+  for (const j of G.jets) {
+    const hot = j.st === 1 ? 0.5 + 0.5 * Math.sin(G.time * 30) : j.st === 2 ? 1 : 0;
+    ctx.fillStyle = '#3a3346'; rrect(j.x - JET_W - 6, j.y - 8, 2 * JET_W + 12, 10, 3); ctx.fill();
+    ctx.fillStyle = hot ? `rgba(255,${120 + 80 * (1 - hot)},40,${0.5 + 0.5 * hot})` : '#5d6474';
+    for (let k = -2; k <= 2; k++) ctx.fillRect(j.x + k * 8 - 2, j.y - 7, 4, 6);
+    if (j.st === 2) {
+      const f = 1 + 0.08 * Math.sin(G.time * 40);
+      const g = ctx.createLinearGradient(0, j.y, 0, j.y - j.h * f); g.addColorStop(0, '#fff3c4'); g.addColorStop(0.3, '#ffb02e'); g.addColorStop(0.75, 'rgba(255,92,42,0.85)'); g.addColorStop(1, 'rgba(255,60,30,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(j.x - JET_W, j.y - 6);
+      ctx.quadraticCurveTo(j.x - JET_W * 1.3, j.y - j.h * 0.5, j.x + Math.sin(G.time * 17) * 6, j.y - j.h * f);
+      ctx.quadraticCurveTo(j.x + JET_W * 1.3, j.y - j.h * 0.5, j.x + JET_W, j.y - 6); ctx.closePath(); ctx.fill();
+    } else if (j.st === 1) {
+      ctx.save(); ctx.globalAlpha = mapIn * 0.25 * hot; ctx.fillStyle = '#ff6a2a'; ctx.fillRect(j.x - JET_W, j.y - j.h, 2 * JET_W, j.h); ctx.restore();
+    }
+  }
+  // crusher heads: steel block with teeth, hazard stripes, and a red light before they drop
+  for (const k of G.crushers) {
+    const x = k.x, y = k.yb - CRUSH_H, w = k.w, sh = k.st === 1 ? rand(-1.5, 1.5) : 0;
+    ctx.save(); ctx.translate(sh, 0);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; rrect(x + 5, y + 7, w, CRUSH_H - 10, 6); ctx.fill();
+    ctx.fillStyle = '#4a4458'; rrect(x, y, w, CRUSH_H - 10, 6); ctx.fill();
+    ctx.save(); rrect(x, y, w, CRUSH_H - 10, 6); ctx.clip(); ctx.fillStyle = 'rgba(255,190,60,0.6)';
+    for (let sx = x - 20; sx < x + w + 20; sx += 20) { ctx.beginPath(); ctx.moveTo(sx, y + CRUSH_H - 10); ctx.lineTo(sx + 8, y + CRUSH_H - 10); ctx.lineTo(sx + 18, y); ctx.lineTo(sx + 10, y); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = '#c9d2e0'; const n = Math.max(3, Math.round(w / 14)), tw = w / n;
+    for (let q = 0; q < n; q++) { ctx.beginPath(); ctx.moveTo(x + q * tw, y + CRUSH_H - 10); ctx.lineTo(x + q * tw + tw / 2, y + CRUSH_H); ctx.lineTo(x + (q + 1) * tw, y + CRUSH_H - 10); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = k.st === 1 ? (Math.sin(G.time * 30) > 0 ? '#ff3d3d' : '#5a1010') : '#5a1010'; ctx.beginPath(); ctx.arc(x + w / 2, y + 10, 5, 0, TAU); ctx.fill();
+    ctx.restore();
+    if (k.st === 1) { ctx.save(); ctx.globalAlpha = mapIn * 0.12; ctx.fillStyle = '#ff3d3d'; ctx.fillRect(x, k.yb, w, k.bot - k.yb); ctx.restore(); }
+  }
+  // lasers: emitters, a flickering aim line as a warning, then the beam
+  for (const l of G.lasers) {
+    const hz = l.dir === 'h';
+    if (l.st === 1) {
+      ctx.save(); ctx.globalAlpha = mapIn * (0.35 + 0.35 * Math.sin(G.time * 40)); ctx.strokeStyle = '#ff3df0'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.time * 80;
+      ctx.beginPath(); ctx.moveTo(l.x0, l.y0); ctx.lineTo(l.x1, l.y1); ctx.stroke(); ctx.restore();
+    } else if (l.st === 2) {
+      const wob = 1 + 0.15 * Math.sin(G.time * 50);
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.globalAlpha = mapIn * 0.35; ctx.strokeStyle = '#ff3df0'; ctx.lineWidth = 22 * wob; ctx.beginPath(); ctx.moveTo(l.x0, l.y0); ctx.lineTo(l.x1, l.y1); ctx.stroke();
+      ctx.globalAlpha = mapIn; ctx.strokeStyle = '#ff8af5'; ctx.lineWidth = 9 * wob; ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+      if (Math.random() < 0.5) { const q = Math.random(); part({ x: lerp(l.x0, l.x1, q), y: lerp(l.y0, l.y1, q), vx: rand(-80, 80), vy: rand(-80, 80), life: 0.25, max: 0.25, size: rand(2, 4), color: '#ffb8fa', type: 'spark' }); }
+    }
+    for (const [ex, ey, sg] of [[l.x0, l.y0, -1], [l.x1, l.y1, 1]]) {
+      ctx.save(); ctx.translate(ex, ey); if (!hz) ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = '#3a3346'; rrect(sg * 6 - 9, -11, 18, 22, 5); ctx.fill();
+      ctx.fillStyle = l.st ? '#ff3df0' : '#6a2a66'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
   // flail balls with a motion trail
   for (const f of G.flails) {
     f.trail.push(f.bx, f.by); if (f.trail.length > 16) f.trail.splice(0, 2);
@@ -395,6 +586,16 @@ function drawWorldFront() {
     ctx.fillStyle = '#ff4f6a'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fill();
     ctx.restore();
   }
+  ctx.restore();
+}
+function drawSaw(x, y, R, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = '#c9d2e0'; ctx.beginPath();
+  const n = 14; for (let k = 0; k < n; k++) { const a = k * TAU / n; ctx.lineTo(Math.cos(a) * R, Math.sin(a) * R); ctx.lineTo(Math.cos(a + TAU / n * 0.55) * R * 0.8, Math.sin(a + TAU / n * 0.55) * R * 0.8); }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#8b93a5'; ctx.beginPath(); ctx.arc(0, 0, R * 0.62, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, R * 0.45, 0.3, 1.6); ctx.stroke();
+  ctx.fillStyle = '#ff4f6a'; ctx.beginPath(); ctx.arc(0, 0, R * 0.18, 0, TAU); ctx.fill();
   ctx.restore();
 }
 // black holes, lightning and drones sit on top of everything in the world

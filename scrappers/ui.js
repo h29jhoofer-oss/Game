@@ -27,7 +27,11 @@ const UI = (() => {
     const out = Object.assign({ name: NAMES[randi(NAMES.length)] + randi(100), color: COLORS[0], hat: 'none', xp: 0, lvl: 1, wins: 0, losses: 0, streak: 0, best: 0 }, p || {});
     // skill points arrived after some people had already levelled up: give them 1 per level so far
     if (out.sp === undefined) { out.sp = out.lvl - 1; out.build = null; }
-    out.build = cleanBuild(out.build);
+    // builds over the subclass limit (or with old skills) lose the extras: hand those points back once
+    const raw = out.build, clean = cleanBuild(raw);
+    const back = raw && clean ? buildSpent(raw) - buildSpent(clean) : 0;
+    out.build = clean;
+    if (back > 0) { out.sp += back; out.refund = back; localStorage.setItem('scr_profile', JSON.stringify(out)); }
     return out;
   }
   function save() { localStorage.setItem('scr_profile', JSON.stringify(prof)); }
@@ -509,7 +513,7 @@ const UI = (() => {
       body.innerHTML = `<div class="sk-classes">${CLASSES.map((c, k) => `<div class="sk-class" data-cls="${c.id}" style="--cc:${c.color};animation-delay:${k * 0.08}s">
         <div class="top"><canvas class="sk-av sm" width="240" height="180" data-c="${c.id}"></canvas><div><h3>${c.icon} ${c.name}</h3><div class="tg">${c.tag}</div></div></div>
         <ul class="sk-list">${c.pros.map(x => `<li class="good">${x}</li>`).join('')}${c.cons.map(x => `<li class="bad">${x}</li>`).join('')}</ul>
-        <div class="subs">${c.subs.map(sb => `<div title="${sb.sig.name}: ${sb.sig.desc}">${sb.icon} ${sb.name}</div>`).join('')}</div>
+        <div class="subs">${c.subs.map(sb => `<div title="${sb.name} — ${sb.sig.name}: ${sb.sig.desc}">${sb.icon}</div>`).join('')}</div>
         <div class="pick">Choose</div></div>`).join('')}</div>`;
       body.querySelectorAll('.sk-class').forEach(el => {
         el.onmouseenter = () => SFX.hover();
@@ -530,15 +534,19 @@ const UI = (() => {
         <div class="hint">Reset to change class: every point comes back.</div></div>
       <div class="sk-main">
         <div class="sk-row">${c.nodes.map(n => nodeHTML(n, rank(n.id), prof.sp > 0 && rank(n.id) < n.max, false, c.color, d())).join('')}</div>
-        <div class="sk-gate"><i style="width:${Math.min(100, 100 * cp / SUB_UNLOCK)}%"></i><span>${open ? (!sub ? '🔓 Subclass unlocked — choose one below!' : more ? (subs.length === c.subs.length ? '' : '⭐ Maxed out! Add another subclass below') : subs.length === c.subs.length ? '👑 Every subclass mastered' : '🔓 ' + subs.map(x => x.name).join(' + ') + ' — max it out to add another subclass') : `🔒 Spend ${SUB_UNLOCK} points on ${c.name} skills to unlock a subclass (${cp}/${SUB_UNLOCK})`}</span></div>
-        <div class="sk-subs">${c.subs.map(sb => {
-          const chosen = subs.includes(sb), other = sub && !chosen && !more, can = more && !chosen && prof.sp >= SUB_COST;
-          return `<div class="sk-sub ${chosen ? 'chosen' : ''} ${other ? 'other' : ''}">
+        <div class="sk-gate"><i style="width:${Math.min(100, 100 * cp / SUB_UNLOCK)}%"></i><span>${open ? (!sub ? '🔓 Subclass unlocked — choose one below!' : more ? ('⭐ Maxed out! Add a second subclass') : subs.length >= MAX_SUBS ? (subs.every(x => subMaxed(b, x)) ? '👑 Both subclasses mastered' : '🔓 ' + subs.map(x => x.name).join(' + ') + ` (most you can have: ${MAX_SUBS})`) : '🔓 ' + subs.map(x => x.name).join(' + ') + ' — max it out to add another subclass') : `🔒 Spend ${SUB_UNLOCK} points on ${c.name} skills to unlock a subclass (${cp}/${SUB_UNLOCK})`}</span></div>
+        <div class="sk-subs n${subs.length}">${subs.map(sb => `<div class="sk-sub chosen">
             <div class="sh"><span class="si">${sb.icon}</span><div><b>${sb.name}</b><small>${sb.tag}</small></div></div>
             <div class="sk-sig"><b>★ ${sb.sig.name}</b>${sb.sig.desc}</div>
-            <div class="sk-row">${sb.nodes.map(n => nodeHTML(n, rank(n.id), chosen && prof.sp > 0 && rank(n.id) < n.max, !chosen, c.color, d())).join('')}</div>
-            ${!chosen ? `<button class="choose" data-sub="${sb.id}" ${can ? '' : 'disabled'}>${!open ? '🔒 Locked' : sub && !more ? '🔒 Max yours first' : `${sub ? 'Add' : 'Choose'} · ${SUB_COST} ★`}</button>` : ''}</div>`;
-        }).join('')}</div>
+            <div class="sk-row">${sb.nodes.map(n => nodeHTML(n, rank(n.id), prof.sp > 0 && rank(n.id) < n.max, false, c.color, d())).join('')}</div></div>`).join('')}
+          <div class="sk-pool">${c.subs.filter(sb => !subs.includes(sb)).map(sb => {
+            const can = more && prof.sp >= SUB_COST, full = subs.length >= MAX_SUBS;
+            return `<div class="sk-sub mini ${sub && !more ? 'other' : ''}" style="animation-delay:${d()}s">
+              <div class="sh"><span class="si">${sb.icon}</span><div><b>${sb.name}</b><small>${sb.tag}</small></div></div>
+              <div class="sk-sig"><b>★ ${sb.sig.name}</b>${sb.sig.desc}</div>
+              <div class="mn">${sb.nodes.map(n => `<span title="${n.name}: ${n.desc}${n.max > 1 ? ' per rank' : ''} (max ${n.max})">${n.icon}</span>`).join('')}</div>
+              ${full ? '' : `<button class="choose" data-sub="${sb.id}" ${can ? '' : 'disabled'}>${!open ? '🔒 Locked' : sub && !more ? '🔒 Max yours first' : `${sub ? 'Add' : 'Choose'} · ${SUB_COST} ★`}</button>`}</div>`;
+          }).join('')}</div></div>
       </div></div>`;
     body.querySelectorAll('.sk-node').forEach(el => {
       if (el.dataset.node === boughtId) { el.classList.add('bought'); el.style.animationDelay = '0s'; }
@@ -554,7 +562,7 @@ const UI = (() => {
         SFX.point(); floatAt(el, '+1');
         renderSkills(id); setPts(true);
         if (before < SUB_UNLOCK && classPoints(prof.build) >= SUB_UNLOCK) { SFX.levelUp(); toast('🔓 Subclasses unlocked!'); }
-        else if (!couldAdd && subsOf(prof.build).length && canAddSub(prof.build)) { SFX.levelUp(); toast('⭐ Subclass maxed! You can add another one'); }
+        else if (!couldAdd && subsOf(prof.build).length && canAddSub(prof.build)) { SFX.levelUp(); toast('⭐ Subclass maxed! You can add a second one'); }
       };
     });
     body.querySelectorAll('.choose:not([disabled])').forEach(el => {
@@ -625,6 +633,7 @@ const UI = (() => {
       prof.gifts.push(gift.id); prof.sp += gift.sp; save(); refreshProfile();
       setTimeout(() => { SFX.levelUp(); toast('🎁 +' + gift.sp + ' skill points! Spend them in the skill tree.', 5000); }, 600);
     }
+    if (prof.refund) { const n = prof.refund; delete prof.refund; save(); setTimeout(() => toast('↩️ You can have 2 subclasses now: ' + n + ' skill points came back.', 6000), 700); }
     attract();
     if (code) joinRoom(code); else show('menu');
     if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) toast('SCRAPPERS plays best on a computer with a mouse (or a gamepad).', 6000);

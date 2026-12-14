@@ -321,6 +321,24 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .sk-class .subs div { margin: 0; padding: 3px 5px; border-radius: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .sk-class .pick { margin-top: 6px; font-size: 16px; padding: 3px 18px 5px; }
 .sk-class:hover { transform: translateY(-6px) scale(1.03); }
+.sk-class .subs { grid-template-columns: repeat(8, 1fr); gap: 3px; font-size: 17px; }
+.sk-class .subs div { text-align: center; padding: 3px 0; overflow: visible; }
+/* eight subclasses: the ones you have get a full column, the rest wait in a grid */
+.sk-subs { display: flex; gap: 10px; }
+.sk-subs > .sk-sub.chosen { width: 232px; flex: none; }
+.sk-pool { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 8px; }
+.sk-subs.n1 .sk-pool { grid-template-columns: repeat(3, 1fr); }
+.sk-subs.n2 .sk-pool { grid-template-columns: repeat(2, 1fr); }
+.sk-sub.mini { padding: 6px 9px 7px; gap: 4px; min-height: 0; overflow: hidden; animation: skIn .45s cubic-bezier(.3,1.5,.5,1) backwards; }
+.sk-sub.mini .sh .si { font-size: 22px; }
+.sk-sub.mini .sh b { font-size: 16px; }
+.sk-sub.mini .sk-sig { font-size: 11px; padding: 4px 7px; }
+.sk-sub.mini .sk-sig b { font-size: 13.5px; }
+.sk-sub.mini .mn { display: flex; gap: 8px; font-size: 17px; justify-content: center; }
+.sk-sub.mini .mn span { cursor: help; }
+.sk-sub.mini > .choose { font-size: 14px; padding: 4px 8px 5px; }
+.sk-subs.n1 .mini small, .sk-subs.n2 .mini small, .sk-subs.n1 .mini .mn, .sk-subs.n2 .mini .mn { display: none; }
+.sk-subs.n1 .mini .sk-sig, .sk-subs.n2 .mini .sk-sig { font-size: 10.5px; line-height: 1.2; }
 .sk-float { position: absolute; pointer-events: none; font-family: var(--font); font-size: 24px; color: var(--sun); text-shadow: 0 3px 0 rgba(0,0,0,.4); animation: floatUp .8s ease-out forwards; z-index: 5; }
 @keyframes floatUp { to { transform: translateY(-60px) scale(1.3); opacity: 0; } }
 .seat .bl { font-size: 11px; font-weight: 800; opacity: .85; }

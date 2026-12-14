@@ -1,10 +1,10 @@
 // Skill tree: pick one of four classes, spend points on its skills, and once you have put
 // SUB_UNLOCK points into the class, pick one of its four subclasses (SUB_COST points) for a
 // signature power and more skills. Points come from levelling up, multiplied by your win streak
-// (up to x5). Max out a subclass and you can take another. A build is { c: class id, s: subclass
+// (up to x5). Max out your subclass and you can take a second one (MAX_SUBS). A build is { c: class id, s: subclass
 // id or '', x: [extra subclass ids], n: { skill id: rank } } and is sent
 // with your profile, so in online matches everyone computes the same stats for you.
-const SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5;
+const SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5, MAX_SUBS = 2;
 
 // fx(s, r): change stats s for rank r. desc is per rank.
 const CLASSES = [
@@ -32,8 +32,8 @@ const CLASSES = [
         id: 'desp', name: 'Desperado', icon: '🤠', tag: 'Empty the cylinder. Ask later.',
         sig: { name: 'Fan the Hammer', desc: '+1 bullet per shot, -10% damage', fx: s => { s.shots += 1; s.spread += 0.04; s.dmg *= 0.9; } },
         nodes: [
-          { id: 'de_trigger', name: 'Hair Trigger', icon: '💨', max: 3, desc: '+8% fire rate', fx: (s, r) => { s.rate *= 1 - 0.08 * r; } },
-          { id: 'de_loader', name: 'Speed Loader', icon: '🔄', max: 3, desc: '-12% reload time', fx: (s, r) => { s.reload *= 1 - 0.12 * r; } },
+          { id: 'de_trigger', name: 'Hair Trigger', icon: '💨', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },
+          { id: 'de_loader', name: 'Speed Loader', icon: '🔄', max: 3, desc: '-8% reload time', fx: (s, r) => { s.reload *= 1 - 0.08 * r; } },
           { id: 'de_rico', name: 'Ricochet', icon: '🏀', max: 2, desc: '+1 bullet bounce', fx: (s, r) => { s.bounces += r; } },
         ],
       },
@@ -75,12 +75,12 @@ const CLASSES = [
           { id: 'gu_quick', name: 'Quick Guard', icon: '⏱️', max: 3, desc: '-0.3s block cooldown', fx: (s, r) => { s.blockCd -= 0.3 * r; } },
           { id: 'gu_mend', name: 'Mending', icon: '🩹', max: 3, desc: 'Blocking heals 8 more HP', fx: (s, r) => { s.blockHeal += 8 * r; } },
           { id: 'gu_mirror', name: 'Mirror Guard', icon: '🪞', max: 1, desc: 'Blocked bullets fly back', fx: s => { s.reflect = 1; } },
-          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a mini supernova: 20 damage', fx: (s, r) => { s.blockBlast += 20 * r; } },
+          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a mini supernova: 20 damage (block cooldown 5s+)', fx: (s, r) => { s.blockBlast += 20 * r; s.blockCd += 1.5 * r; } },
         ],
       },
       {
         id: 'bers', name: 'Berserker', icon: '🪓', tag: 'The more it hurts, the harder you hit.',
-        sig: { name: 'Bloodlust', desc: 'Heal 25% of the damage you deal', fx: s => { s.lifesteal += 0.25; } },
+        sig: { name: 'Bloodlust', desc: 'Heal 18% of the damage you deal', fx: s => { s.lifesteal += 0.18; } },
         nodes: [
           { id: 'be_rage', name: 'Rage', icon: '😡', max: 3, desc: 'Up to +15% damage when hurt', fx: (s, r) => { s.rage += 0.15 * r; } },
           { id: 'be_frenzy', name: 'Frenzy', icon: '🌪️', max: 3, desc: '+8% fire rate', fx: (s, r) => { s.rate *= 1 - 0.08 * r; } },
@@ -100,7 +100,7 @@ const CLASSES = [
         id: 'thorn', name: 'Thornback', icon: '🌵', tag: 'Hug me. I dare you.',
         sig: { name: 'Thorns', desc: 'Anyone who shoots you takes 12 damage', fx: s => { s.thorns += 12; } },
         nodes: [
-          { id: 'th_barb', name: 'Barbs', icon: '🦔', max: 3, desc: '+6 thorns damage', fx: (s, r) => { s.thorns += 6 * r; } },
+          { id: 'th_barb', name: 'Barbs', icon: '🦔', max: 3, desc: '+4 thorns damage', fx: (s, r) => { s.thorns += 4 * r; } },
           { id: 'th_bark', name: 'Bark Skin', icon: '🪵', max: 3, desc: 'Take 4% less damage', fx: (s, r) => { s.armor += 0.04 * r; } },
           { id: 'th_root', name: 'Deep Roots', icon: '🌱', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
         ],
@@ -169,9 +169,9 @@ const CLASSES = [
     subs: [
       {
         id: 'storm', name: 'Stormcaller', icon: '⛈️', tag: 'Every bullet is a thunderclap.',
-        sig: { name: 'Overload', desc: 'Bullets explode on impact', fx: s => { s.explode += 45; } },
+        sig: { name: 'Overload', desc: 'Bullets explode on impact; -10% fire rate', fx: s => { s.explode += 32; s.rate *= 1.1; } },
         nodes: [
-          { id: 'st_boom', name: 'Bigger Booms', icon: '💥', max: 3, desc: '+15 explosion size', fx: (s, r) => { s.explode += 15 * r; } },
+          { id: 'st_boom', name: 'Bigger Booms', icon: '💥', max: 3, desc: '+8 explosion size', fx: (s, r) => { s.explode += 8 * r; } },
           { id: 'st_static', name: 'Static Field', icon: '🌩️', max: 1, desc: 'Blocking blasts away anyone close', fx: s => { s.shock += 1; } },
           { id: 'st_charge', name: 'Charged Shots', icon: '🔋', max: 3, desc: '+8% damage', fx: (s, r) => { s.dmg *= 1 + 0.08 * r; } },
         ],
@@ -298,7 +298,7 @@ const CLASSES = [
         nodes: [
           { id: 'an_wing', name: 'Light Wings', icon: '🪶', max: 3, desc: '-8% gravity', fx: (s, r) => { s.pgrav *= 1 - 0.08 * r; } },
           { id: 'an_grace', name: 'Grace', icon: '🫧', max: 1, desc: 'A bubble shield eats the first hit each round', fx: s => { s.bubble += 1; } },
-          { id: 'an_halo', name: 'Halo', icon: '✨', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+          { id: 'an_halo', name: 'Halo', icon: '✨', max: 2, desc: '+1.5 HP per second', fx: (s, r) => { s.regen += 1.5 * r; } },
         ],
       },
     ],
@@ -325,10 +325,10 @@ const CLASSES = [
       },
       {
         id: 'shuri', name: 'Shuriken', icon: '✴️', tag: 'Throw everything.',
-        sig: { name: 'Star Storm', desc: '+2 bullets per shot that curve as they fly, -35% damage', fx: s => { s.shots += 2; s.wave += 0.4; s.dmg *= 0.65; } },
+        sig: { name: 'Star Storm', desc: '+2 bullets per shot that curve as they fly, -42% damage', fx: s => { s.shots += 2; s.wave += 0.4; s.dmg *= 0.58; } },
         nodes: [
           { id: 'su_edge', name: 'Honed', icon: '🔪', max: 3, desc: '+7% damage', fx: (s, r) => { s.dmg *= 1 + 0.07 * r; } },
-          { id: 'su_spin', name: 'Spin', icon: '🌀', max: 2, desc: '+1 bullet bounce', fx: (s, r) => { s.bounces += r; } },
+          { id: 'su_spin', name: 'Spin', icon: '🌀', max: 1, desc: '+1 bullet bounce', fx: (s, r) => { s.bounces += r; } },
           { id: 'su_pouch', name: 'Pouch', icon: '👝', max: 3, desc: '+1 ammo', fx: (s, r) => { s.ammo += r; } },
         ],
       },
@@ -355,9 +355,9 @@ const CLASSES = [
   {
     id: 'gre', name: 'Grenadier', icon: '💣', color: '#9be15d', tag: 'Subtlety is overrated.',
     pros: ['Bullets explode', '+10% damage', '+20% knockback'], cons: ['-20% fire rate', 'Bullets drop more'],
-    base: s => { s.explode += 35; s.dmg *= 1.1; s.knock *= 1.2; s.rate *= 1.2; s.bgrav *= 1.6; },
+    base: s => { s.explode += 30; s.dmg *= 1.1; s.knock *= 1.2; s.rate *= 1.2; s.bgrav *= 1.6; },
     nodes: [
-      { id: 'r_payload', name: 'Payload', icon: '🧨', max: 3, desc: '+10 explosion size', fx: (s, r) => { s.explode += 10 * r; } },
+      { id: 'r_payload', name: 'Payload', icon: '🧨', max: 3, desc: '+6 explosion size', fx: (s, r) => { s.explode += 6 * r; } },
       { id: 'r_powder', name: 'Black Powder', icon: '⚫', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
       { id: 'r_vest', name: 'Blast Vest', icon: '🦺', max: 3, desc: '+8% HP', fx: (s, r) => { s.maxhp *= 1 + 0.08 * r; } },
       { id: 'r_lob', name: 'Long Lob', icon: '🏈', max: 3, desc: '+12% bullet speed', fx: (s, r) => { s.bspeed *= 1 + 0.12 * r; } },
@@ -365,9 +365,9 @@ const CLASSES = [
     subs: [
       {
         id: 'bomb', name: 'Bombardier', icon: '💥', tag: 'Bigger. Always bigger.',
-        sig: { name: 'Big Bang', desc: '+40 explosion size', fx: s => { s.explode += 40; } },
+        sig: { name: 'Big Bang', desc: '+25 explosion size', fx: s => { s.explode += 25; } },
         nodes: [
-          { id: 'bm_mega', name: 'Megaton', icon: '☢️', max: 3, desc: '+15 explosion size', fx: (s, r) => { s.explode += 15 * r; } },
+          { id: 'bm_mega', name: 'Megaton', icon: '☢️', max: 3, desc: '+8 explosion size', fx: (s, r) => { s.explode += 8 * r; } },
           { id: 'bm_fuse', name: 'Short Fuse', icon: '⏱️', max: 3, desc: '-10% reload time', fx: (s, r) => { s.reload *= 1 - 0.1 * r; } },
           { id: 'bm_shell', name: 'Heavy Shell', icon: '🪨', max: 3, desc: '+20% knockback', fx: (s, r) => { s.knock *= 1 + 0.2 * r; } },
         ],
@@ -402,6 +402,252 @@ const CLASSES = [
     ],
   },
 ];
+// Four more subclasses for every class (eight each). look: the accessory that shows it on your scrapper
+// (k = kind, c = colour), drawn by drawSubLook in game.js.
+const slowBy = (s, v) => { s.slow = Math.min(0.7, s.slow + v); };
+const MORE_SUBS = {
+  gun: [
+    { id: 'duel', name: 'Duelist', icon: '🤺', tag: 'First to draw, last to fall.', look: { k: 'cape', c: '#c0283a' },
+      sig: { name: 'Duel Stance', desc: 'First shot of a full magazine +35% damage; blocks last 20% longer', fx: s => { s.firstDmg += 0.35; s.blockDur *= 1.2; } },
+      nodes: [
+        { id: 'du_riposte', name: 'Riposte', icon: '🗡️', max: 3, desc: '+5% damage', fx: (s, r) => { s.dmg *= 1 + 0.05 * r; } },
+        { id: 'du_feint', name: 'Feint', icon: '💨', max: 3, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
+        { id: 'du_lunge', name: 'Lunge', icon: '🏃', max: 1, desc: 'Blocking dashes you where you aim', fx: s => { s.dash = Math.max(s.dash, 700); s.blockCd += 0.3; } },
+      ] },
+    { id: 'outlaw', name: 'Outlaw', icon: '🏴', tag: 'Wanted, dead or alive.', look: { k: 'patch', c: '#1a1420' },
+      sig: { name: 'Dirty Rounds', desc: 'Hits poison', fx: s => { s.poison += 0.3; } },
+      nodes: [
+        { id: 'ou_rust', name: 'Rusty Lead', icon: '☠️', max: 3, desc: '+10% poison', fx: (s, r) => { s.poison += 0.1 * r; } },
+        { id: 'ou_run', name: 'On the Run', icon: '🐎', max: 3, desc: '+5% move speed', fx: (s, r) => { s.speed *= 1 + 0.05 * r; } },
+        { id: 'ou_loot', name: 'Loot', icon: '💰', max: 2, desc: 'Heal 10 HP per knockout', fx: (s, r) => { s.killHeal += 10 * r; } },
+      ] },
+    { id: 'gatl', name: 'Gatling', icon: '🔫', tag: 'More bullets, less aiming.', look: { k: 'pads', c: '#8a5a2e' },
+      sig: { name: 'Spin Up', desc: '+2 ammo, +15% fire rate, -15% damage, wider spread', fx: s => { s.ammo += 2; s.rate *= 0.85; s.dmg *= 0.85; s.spread += 0.04; } },
+      nodes: [
+        { id: 'ga_belt', name: 'Ammo Belt', icon: '🎗️', max: 3, desc: '+1 ammo', fx: (s, r) => { s.ammo += r; } },
+        { id: 'ga_barrel', name: 'Hot Barrel', icon: '🔥', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },
+        { id: 'ga_brace', name: 'Brace', icon: '🦵', max: 2, desc: '+6% HP', fx: (s, r) => { s.maxhp *= 1 + 0.06 * r; } },
+      ] },
+    { id: 'ranger', name: 'Ranger', icon: '🏹', tag: 'Patience is a weapon.', look: { k: 'visor', c: '#4a8a3a' },
+      sig: { name: 'Long Shot', desc: 'Bullets fly 40% faster and drop half as much', fx: s => { s.bspeed *= 1.4; s.bgrav *= 0.5; } },
+      nodes: [
+        { id: 'ra_scope', name: 'Scope', icon: '🔭', max: 3, desc: '+5% crit chance', fx: (s, r) => { s.crit += 0.05 * r; } },
+        { id: 'ra_wind', name: 'Windage', icon: '🍃', max: 3, desc: '+8% bullet speed', fx: (s, r) => { s.bspeed *= 1 + 0.08 * r; } },
+        { id: 'ra_camo', name: 'Camo', icon: '🌿', max: 3, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
+      ] },
+  ],
+  bru: [
+    { id: 'titan', name: 'Titan', icon: '🗿', tag: 'Big. Bigger. Biggest.', look: { k: 'crown', c: '#9aa3b5' },
+      sig: { name: 'Colossus', desc: '+30% HP; bigger and 8% slower', fx: s => { s.maxhp *= 1.3; s.size *= 1.15; s.speed *= 0.92; } },
+      nodes: [
+        { id: 'ti_bulk', name: 'Bulk', icon: '🍖', max: 3, desc: '+6% HP', fx: (s, r) => { s.maxhp *= 1 + 0.06 * r; } },
+        { id: 'ti_stomp', name: 'Stomp', icon: '🦶', max: 3, desc: 'Ramming deals 8 damage', fx: (s, r) => { s.ram += 8 * r; } },
+        { id: 'ti_stone', name: 'Stoneskin', icon: '🪨', max: 3, desc: 'Take 3% less damage', fx: (s, r) => { s.armor += 0.03 * r; } },
+      ] },
+    { id: 'vik', name: 'Viking', icon: '⚔️', tag: 'Glory in battle.', look: { k: 'horns', c: '#f3ead8' },
+      sig: { name: 'Battle Cry', desc: 'Every knockout heals 30 HP; +10% damage', fx: s => { s.killHeal += 30; s.dmg *= 1.1; } },
+      nodes: [
+        { id: 'vk_axe', name: 'Axe Throw', icon: '🪓', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
+        { id: 'vk_mead', name: 'Mead', icon: '🍺', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+        { id: 'vk_shield', name: 'Round Shield', icon: '🛡️', max: 2, desc: '-0.3s block cooldown', fx: (s, r) => { s.blockCd -= 0.3 * r; } },
+      ] },
+    { id: 'wrest', name: 'Wrestler', icon: '🤼', tag: 'Grab, slam, repeat.', look: { k: 'mohawk', c: '#ffd23f' },
+      sig: { name: 'Body Slam', desc: 'Ramming deals 18 damage; +30% knockback', fx: s => { s.ram += 18; s.knock *= 1.3; } },
+      nodes: [
+        { id: 'wr_grip', name: 'Iron Grip', icon: '✊', max: 3, desc: '+15% knockback', fx: (s, r) => { s.knock *= 1 + 0.15 * r; } },
+        { id: 'wr_suplex', name: 'Suplex', icon: '🤸', max: 2, desc: 'Hits stun for 0.1s', fx: (s, r) => { s.stun += 0.1 * r; } },
+        { id: 'wr_tough', name: 'Tough', icon: '💪', max: 3, desc: '+5% HP', fx: (s, r) => { s.maxhp *= 1 + 0.05 * r; } },
+      ] },
+    { id: 'warlord', name: 'Warlord', icon: '🚩', tag: 'Lead from the front.', look: { k: 'cape', c: '#6c48c9' },
+      sig: { name: 'Rally', desc: '+3 HP per second; blocking heals 10 HP', fx: s => { s.regen += 3; s.blockHeal += 10; } },
+      nodes: [
+        { id: 'wl_banner', name: 'Banner', icon: '🚩', max: 3, desc: '+5% damage', fx: (s, r) => { s.dmg *= 1 + 0.05 * r; } },
+        { id: 'wl_drums', name: 'War Drums', icon: '🥁', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },
+        { id: 'wl_plate', name: 'Plate', icon: '🔰', max: 2, desc: 'Take 4% less damage', fx: (s, r) => { s.armor += 0.04 * r; } },
+      ] },
+  ],
+  tri: [
+    { id: 'illus', name: 'Illusionist', icon: '🎩', tag: 'Now you see me.', look: { k: 'sash', c: '#e8413c' },
+      sig: { name: 'Smoke & Mirrors', desc: '+12% dodge; blocking teleports you where you aim', fx: s => { s.dodge += 0.12; s.blink = 1; s.blockCd += 0.5; } },
+      nodes: [
+        { id: 'il_misdir', name: 'Misdirection', icon: '🪄', max: 3, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
+        { id: 'il_card', name: 'Card Trick', icon: '🃏', max: 3, desc: '+6% crit chance', fx: (s, r) => { s.crit += 0.06 * r; } },
+        { id: 'il_vanish', name: 'Vanish', icon: '💨', max: 3, desc: '-0.25s block cooldown', fx: (s, r) => { s.blockCd -= 0.25 * r; } },
+      ] },
+    { id: 'jest', name: 'Jester', icon: '🤡', tag: 'Chaos is a ladder.', look: { k: 'horns', c: '#ff4fd8' },
+      sig: { name: 'Pratfall', desc: 'Bullets snake as they fly and bounce once more', fx: s => { s.wave += 0.6; s.bounces += 1; } },
+      nodes: [
+        { id: 'je_bells', name: 'Bells', icon: '🔔', max: 3, desc: '+5% damage', fx: (s, r) => { s.dmg *= 1 + 0.05 * r; } },
+        { id: 'je_juggle', name: 'Juggle', icon: '🤹', max: 2, desc: '+1 ammo', fx: (s, r) => { s.ammo += r; } },
+        { id: 'je_tumble', name: 'Tumble', icon: '🤸', max: 2, desc: '+1 air jump', fx: (s, r) => { s.airJumps += r; } },
+      ] },
+    { id: 'thief', name: 'Thief', icon: '🦝', tag: "What's yours is mine.", look: { k: 'ears', c: '#5a5a6a' },
+      sig: { name: 'Pickpocket', desc: 'Heal 12% of the damage you deal and 15 HP per knockout', fx: s => { s.lifesteal += 0.12; s.killHeal += 15; } },
+      nodes: [
+        { id: 'tf_quick', name: 'Quick Hands', icon: '✋', max: 3, desc: '-8% reload time', fx: (s, r) => { s.reload *= 1 - 0.08 * r; } },
+        { id: 'tf_sneak', name: 'Sneak', icon: '👣', max: 3, desc: '+5% move speed', fx: (s, r) => { s.speed *= 1 + 0.05 * r; } },
+        { id: 'tf_stash', name: 'Stash', icon: '👝', max: 2, desc: '+1 ammo', fx: (s, r) => { s.ammo += r; } },
+      ] },
+    { id: 'puppet', name: 'Puppeteer', icon: '🪆', tag: 'Pull the strings.', look: { k: 'antenna', c: '#ff7a9e' },
+      sig: { name: 'Strings', desc: 'Bullets curve toward enemies; hits slow by 20%', fx: s => { s.homing += 0.35; slowBy(s, 0.2); } },
+      nodes: [
+        { id: 'pu_tug', name: 'Tug', icon: '🧵', max: 3, desc: 'Bullets curve harder', fx: (s, r) => { s.homing += 0.15 * r; } },
+        { id: 'pu_bind', name: 'Bind', icon: '🪢', max: 2, desc: 'Hits stun for 0.1s', fx: (s, r) => { s.stun += 0.1 * r; } },
+        { id: 'pu_dance', name: 'Dance', icon: '💃', max: 3, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
+      ] },
+  ],
+  arc: [
+    { id: 'pyro', name: 'Pyromancer', icon: '🔥', tag: 'Everything burns.', look: { k: 'flame', c: '#ff8a3d' },
+      sig: { name: 'Ignite', desc: 'Hits set enemies on fire; +5% damage', fx: s => { s.poison += 0.4; s.dmg *= 1.05; } },
+      nodes: [
+        { id: 'py_heat', name: 'Heat', icon: '🌡️', max: 3, desc: '+10% burn', fx: (s, r) => { s.poison += 0.1 * r; } },
+        { id: 'py_flare', name: 'Flare', icon: '🎆', max: 3, desc: '+8% bullet speed', fx: (s, r) => { s.bspeed *= 1 + 0.08 * r; } },
+        { id: 'py_ember', name: 'Ember Skin', icon: '🧯', max: 2, desc: 'Anyone who shoots you takes 5 damage', fx: (s, r) => { s.thorns += 5 * r; } },
+      ] },
+    { id: 'void', name: 'Voidcaller', icon: '🌑', tag: 'Stare back.', look: { k: 'aura', c: '#6c48c9' },
+      sig: { name: 'Event Horizon', desc: 'Bullets pass through walls; -10% damage', fx: s => { s.ghost = 1; s.dmg *= 0.9; } },
+      nodes: [
+        { id: 'vo_pull', name: 'Pull', icon: '🕳️', max: 3, desc: 'Bullets curve harder', fx: (s, r) => { s.homing += 0.15 * r; } },
+        { id: 'vo_null', name: 'Null', icon: '🌀', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
+        { id: 'vo_phase', name: 'Phase', icon: '👁️', max: 3, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
+      ] },
+    { id: 'rune', name: 'Runesmith', icon: '🪨', tag: 'Carved in stone.', look: { k: 'halo', c: '#ffd23f' },
+      sig: { name: 'Ward Rune', desc: 'A bubble shield eats the first hit each round; +10% HP', fx: s => { s.bubble += 1; s.maxhp *= 1.1; } },
+      nodes: [
+        { id: 'ru_ward', name: 'Ward', icon: '🔰', max: 3, desc: 'Take 3% less damage', fx: (s, r) => { s.armor += 0.03 * r; } },
+        { id: 'ru_etch', name: 'Etch', icon: '✍️', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
+        { id: 'ru_glyph', name: 'Glyph', icon: '🔆', max: 2, desc: 'Blocking heals 8 HP', fx: (s, r) => { s.blockHeal += 8 * r; } },
+      ] },
+    { id: 'star', name: 'Starcaller', icon: '🌠', tag: 'Wish upon a bullet.', look: { k: 'crown', c: '#ffe680' },
+      sig: { name: 'Shooting Stars', desc: 'Bullets grow as they fly and pierce one player; -10% fire rate', fx: s => { s.grow += 12; s.pierce += 1; s.rate *= 1.1; } },
+      nodes: [
+        { id: 'sr_comet', name: 'Comet', icon: '☄️', max: 3, desc: '+8% bullet speed', fx: (s, r) => { s.bspeed *= 1 + 0.08 * r; } },
+        { id: 'sr_twinkle', name: 'Twinkle', icon: '✨', max: 3, desc: '+5% crit chance', fx: (s, r) => { s.crit += 0.05 * r; } },
+        { id: 'sr_orbit', name: 'Orbit', icon: '🪐', max: 2, desc: '+1 bullet bounce', fx: (s, r) => { s.bounces += r; } },
+      ] },
+  ],
+  eng: [
+    { id: 'laser', name: 'Laser Tech', icon: '🔦', tag: 'Precision engineering.', look: { k: 'visor', c: '#ff4d4d' },
+      sig: { name: 'Focused Beam', desc: 'Bullets 50% faster and pierce one player; -1 ammo', fx: s => { s.bspeed *= 1.5; s.pierce += 1; s.ammo -= 1; } },
+      nodes: [
+        { id: 'la_lens', name: 'Lens', icon: '🔍', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
+        { id: 'la_cool', name: 'Coolant', icon: '❄️', max: 3, desc: '-8% reload time', fx: (s, r) => { s.reload *= 1 - 0.08 * r; } },
+        { id: 'la_cal', name: 'Calibrate', icon: '🎯', max: 3, desc: '+5% crit chance', fx: (s, r) => { s.crit += 0.05 * r; } },
+      ] },
+    { id: 'magn', name: 'Magneteer', icon: '🧲', tag: 'Opposites attract.', look: { k: 'antenna', c: '#e8413c' },
+      sig: { name: 'Magnet', desc: 'Bullets curve toward enemies; blocking pushes away anyone close', fx: s => { s.homing += 0.4; s.shock += 1; s.blockCd += 0.5; } },
+      nodes: [
+        { id: 'mg_field', name: 'Field', icon: '🧲', max: 3, desc: 'Bullets curve harder', fx: (s, r) => { s.homing += 0.15 * r; } },
+        { id: 'mg_plate', name: 'Plating', icon: '🔩', max: 3, desc: 'Take 3% less damage', fx: (s, r) => { s.armor += 0.03 * r; } },
+        { id: 'mg_coil', name: 'Coil', icon: '🌀', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },
+      ] },
+    { id: 'scrap', name: 'Scrapper', icon: '🔧', tag: "One bot's trash...", look: { k: 'pads', c: '#9aa3b5' },
+      sig: { name: 'Salvage', desc: 'Knockouts heal 25 HP; blocking reloads your gun', fx: s => { s.killHeal += 25; s.refill = 1; s.blockCd += 0.4; } },
+      nodes: [
+        { id: 'sc_weld', name: 'Weld', icon: '🔥', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+        { id: 'sc_bolt', name: 'Bolts', icon: '🔩', max: 3, desc: '+5% damage', fx: (s, r) => { s.dmg *= 1 + 0.05 * r; } },
+        { id: 'sc_junk', name: 'Junk Armor', icon: '🗑️', max: 2, desc: '+8% HP', fx: (s, r) => { s.maxhp *= 1 + 0.08 * r; } },
+      ] },
+    { id: 'chem', name: 'Chemist', icon: '⚗️', tag: 'Mix, shake, throw.', look: { k: 'flame', c: '#8dff5a' },
+      sig: { name: 'Volatile', desc: 'Bullets burst into small poison clouds; -10% fire rate', fx: s => { s.explode += 25; s.poison += 0.2; s.rate *= 1.1; } },
+      nodes: [
+        { id: 'ch_mix', name: 'Mix', icon: '🧪', max: 3, desc: '+8% poison', fx: (s, r) => { s.poison += 0.08 * r; } },
+        { id: 'ch_flask', name: 'Flask', icon: '🫙', max: 2, desc: '+1 ammo', fx: (s, r) => { s.ammo += r; } },
+        { id: 'ch_fume', name: 'Fumes', icon: '💨', max: 3, desc: '+5 explosion size', fx: (s, r) => { s.explode += 5 * r; } },
+      ] },
+  ],
+  med: [
+    { id: 'surg', name: 'Surgeon', icon: '🔪', tag: 'Precise cuts.', look: { k: 'visor', c: '#5ca8ff' },
+      sig: { name: 'Scalpel', desc: '+15% crit chance; +15% damage to enemies under 35% HP', fx: s => { s.crit += 0.15; s.execute += 0.15; } },
+      nodes: [
+        { id: 'sg_steady', name: 'Steady Hands', icon: '✋', max: 3, desc: '+5% damage', fx: (s, r) => { s.dmg *= 1 + 0.05 * r; } },
+        { id: 'sg_suture', name: 'Suture', icon: '🧵', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+        { id: 'sg_mask', name: 'Mask', icon: '😷', max: 2, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
+      ] },
+    { id: 'herb', name: 'Herbalist', icon: '🌿', tag: 'Nature heals.', look: { k: 'crown', c: '#4a8a3a' },
+      sig: { name: 'Bloom', desc: '+6 HP per second; -10% damage', fx: s => { s.regen += 6; s.dmg *= 0.9; } },
+      nodes: [
+        { id: 'hb_root', name: 'Roots', icon: '🌱', max: 3, desc: '+5% HP', fx: (s, r) => { s.maxhp *= 1 + 0.05 * r; } },
+        { id: 'hb_thorn', name: 'Bramble', icon: '🌹', max: 3, desc: 'Anyone who shoots you takes 4 damage', fx: (s, r) => { s.thorns += 4 * r; } },
+        { id: 'hb_tea', name: 'Tea', icon: '🍵', max: 2, desc: 'Blocking heals 8 HP', fx: (s, r) => { s.blockHeal += 8 * r; } },
+      ] },
+    { id: 'pharm', name: 'Pharmacist', icon: '💊', tag: 'Take two of these.', look: { k: 'sash', c: '#ffffff' },
+      sig: { name: 'Adrenaline Shot', desc: 'Up to +40% speed when hurt; blocking heals 12 HP', fx: s => { s.adren += 0.4; s.blockHeal += 12; } },
+      nodes: [
+        { id: 'pm_dose', name: 'Dose', icon: '💉', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },
+        { id: 'pm_pill', name: 'Pills', icon: '💊', max: 3, desc: '+5% HP', fx: (s, r) => { s.maxhp *= 1 + 0.05 * r; } },
+        { id: 'pm_rush', name: 'Rush', icon: '⚡', max: 3, desc: 'Up to +10% speed when hurt', fx: (s, r) => { s.adren += 0.1 * r; } },
+      ] },
+    { id: 'necro', name: 'Necromancer', icon: '💀', tag: 'Death is a revolving door.', look: { k: 'horns', c: '#2a2440' },
+      sig: { name: 'Soul Harvest', desc: 'Knockouts heal 40 HP; heal 10% of the damage you deal', fx: s => { s.killHeal += 40; s.lifesteal += 0.1; } },
+      nodes: [
+        { id: 'ne_bone', name: 'Bone Armor', icon: '🦴', max: 3, desc: 'Take 3% less damage', fx: (s, r) => { s.armor += 0.03 * r; } },
+        { id: 'ne_curse', name: 'Curse', icon: '🕯️', max: 3, desc: 'Hits poison: +8%', fx: (s, r) => { s.poison += 0.08 * r; } },
+        { id: 'ne_dread', name: 'Dread', icon: '👻', max: 2, desc: 'Hits slow by 10%', fx: (s, r) => { slowBy(s, 0.1 * r); } },
+      ] },
+  ],
+  nin: [
+    { id: 'assn', name: 'Assassin', icon: '🗡️', tag: 'One cut.', look: { k: 'scarf', c: '#ff3d5a' },
+      sig: { name: 'Mark for Death', desc: '+40% damage to enemies under 35% HP; first shot +25%', fx: s => { s.execute += 0.4; s.firstDmg += 0.25; } },
+      nodes: [
+        { id: 'as_venom', name: 'Venom Blade', icon: '🐍', max: 3, desc: 'Hits poison: +10%', fx: (s, r) => { s.poison += 0.1 * r; } },
+        { id: 'as_quiet', name: 'Silent Step', icon: '👣', max: 3, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
+        { id: 'as_edge', name: 'Edge', icon: '🔪', max: 3, desc: '+5% crit chance', fx: (s, r) => { s.crit += 0.05 * r; } },
+      ] },
+    { id: 'monk', name: 'Monk', icon: '🧘', tag: 'Still water runs deep.', look: { k: 'aura', c: '#ffe680' },
+      sig: { name: 'Inner Peace', desc: '+4 HP per second; blocks last 30% longer', fx: s => { s.regen += 4; s.blockDur *= 1.3; } },
+      nodes: [
+        { id: 'mk_palm', name: 'Palm Strike', icon: '🖐️', max: 3, desc: '+15% knockback', fx: (s, r) => { s.knock *= 1 + 0.15 * r; } },
+        { id: 'mk_breath', name: 'Breath', icon: '🌬️', max: 3, desc: '-0.2s block cooldown', fx: (s, r) => { s.blockCd -= 0.2 * r; } },
+        { id: 'mk_chi', name: 'Chi', icon: '☯️', max: 2, desc: '+8% HP', fx: (s, r) => { s.maxhp *= 1 + 0.08 * r; } },
+      ] },
+    { id: 'oni', name: 'Oni', icon: '👹', tag: 'Wrath behind a mask.', look: { k: 'horns', c: '#d8203a' },
+      sig: { name: 'Demon Rage', desc: 'Up to +40% damage when hurt; +15% HP', fx: s => { s.rage += 0.4; s.maxhp *= 1.15; } },
+      nodes: [
+        { id: 'on_horn', name: 'Gore', icon: '🐂', max: 3, desc: 'Ramming deals 6 damage', fx: (s, r) => { s.ram += 6 * r; } },
+        { id: 'on_fury', name: 'Fury', icon: '💢', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },
+        { id: 'on_hide', name: 'Hide', icon: '🛡️', max: 2, desc: 'Take 4% less damage', fx: (s, r) => { s.armor += 0.04 * r; } },
+      ] },
+    { id: 'smoke', name: 'Smoke Bomb', icon: '💨', tag: 'Gone in a puff.', look: { k: 'tail', c: '#8a84a0' },
+      sig: { name: 'Smokescreen', desc: 'Blocking teleports you where you aim; +8% dodge', fx: s => { s.blink = 1; s.dodge += 0.08; s.blockCd += 0.5; } },
+      nodes: [
+        { id: 'sm_cloud', name: 'Cloud', icon: '☁️', max: 3, desc: '-0.25s block cooldown', fx: (s, r) => { s.blockCd -= 0.25 * r; } },
+        { id: 'sm_dart', name: 'Darts', icon: '🎯', max: 2, desc: '+1 ammo', fx: (s, r) => { s.ammo += r; } },
+        { id: 'sm_trip', name: 'Caltrops', icon: '📌', max: 3, desc: 'Hits slow by 8%', fx: (s, r) => { slowBy(s, 0.08 * r); } },
+      ] },
+  ],
+  gre: [
+    { id: 'mortar', name: 'Mortar', icon: '🎯', tag: 'Lob it over.', look: { k: 'pads', c: '#5d7a2a' },
+      sig: { name: 'Arc Shot', desc: 'Shells arc high and hit 25% harder; -10% fire rate', fx: s => { s.bgrav *= 1.5; s.dmg *= 1.25; s.rate *= 1.1; } },
+      nodes: [
+        { id: 'mt_angle', name: 'Angle', icon: '📐', max: 3, desc: '+8% bullet speed', fx: (s, r) => { s.bspeed *= 1 + 0.08 * r; } },
+        { id: 'mt_shell', name: 'Shell', icon: '🥚', max: 3, desc: '+6 explosion size', fx: (s, r) => { s.explode += 6 * r; } },
+        { id: 'mt_crew', name: 'Crew', icon: '👷', max: 2, desc: '+6% HP', fx: (s, r) => { s.maxhp *= 1 + 0.06 * r; } },
+      ] },
+    { id: 'sapper', name: 'Sapper', icon: '⛏️', tag: 'Watch your step.', look: { k: 'visor', c: '#ffb000' },
+      sig: { name: 'Sticky Charge', desc: 'Hits slow by 30% and stun for 0.15s', fx: s => { slowBy(s, 0.3); s.stun += 0.15; } },
+      nodes: [
+        { id: 'sx_trip', name: 'Tripwire', icon: '🧵', max: 3, desc: 'Hits slow by 8% more', fx: (s, r) => { slowBy(s, 0.08 * r); } },
+        { id: 'sx_dig', name: 'Dig In', icon: '🪖', max: 3, desc: 'Take 3% less damage', fx: (s, r) => { s.armor += 0.03 * r; } },
+        { id: 'sx_charge', name: 'Charge', icon: '🧨', max: 3, desc: '+5% damage', fx: (s, r) => { s.dmg *= 1 + 0.05 * r; } },
+      ] },
+    { id: 'firebug', name: 'Firebug', icon: '🔥', tag: 'Leave it burning.', look: { k: 'flame', c: '#ff5c2a' },
+      sig: { name: 'Napalm', desc: 'Hits set enemies on fire; -10% damage', fx: s => { s.poison += 0.45; s.dmg *= 0.9; } },
+      nodes: [
+        { id: 'fb_gel', name: 'Gel', icon: '🫗', max: 3, desc: '+10% burn', fx: (s, r) => { s.poison += 0.1 * r; } },
+        { id: 'fb_tank', name: 'Tank', icon: '🛢️', max: 3, desc: '+5% HP', fx: (s, r) => { s.maxhp *= 1 + 0.05 * r; } },
+        { id: 'fb_spray', name: 'Spray', icon: '🌫️', max: 1, desc: '+1 bullet per shot, -20% damage', fx: s => { s.shots += 1; s.dmg *= 0.8; s.spread += 0.05; } },
+      ] },
+    { id: 'chain', name: 'Chain Reaction', icon: '⛓️', tag: 'One thing leads to another.', look: { k: 'aura', c: '#ffd23f' },
+      sig: { name: 'Ricochet Shells', desc: '+1 bullet bounce; each bounce +15% damage', fx: s => { s.bounces += 1; s.bounceDmg += 0.15; } },
+      nodes: [
+        { id: 'cr_link', name: 'Links', icon: '⛓️', max: 3, desc: '+5% damage per bounce', fx: (s, r) => { s.bounceDmg += 0.05 * r; } },
+        { id: 'cr_spark', name: 'Sparks', icon: '✨', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },
+        { id: 'cr_fuse', name: 'Fuse', icon: '🧨', max: 2, desc: '+1 ammo', fx: (s, r) => { s.ammo += r; } },
+      ] },
+  ],
+};
+for (const c of CLASSES) c.subs.push(...(MORE_SUBS[c.id] || []));
 const CLASS_BY_ID = Object.fromEntries(CLASSES.map(c => [c.id, c]));
 
 // keep only known classes, subclasses and ranks (builds arrive from other players online).
@@ -410,7 +656,7 @@ const CLASS_BY_ID = Object.fromEntries(CLASSES.map(c => [c.id, c]));
 function cleanBuild(b) {
   const c = b && CLASS_BY_ID[b.c]; if (!c) return null;
   const sub = c.subs.find(x => x.id === b.s);
-  const x = sub ? [...new Set(Array.isArray(b.x) ? b.x : [])].filter(id => id !== sub.id && c.subs.some(sb => sb.id === id)) : [];
+  const x = sub ? [...new Set(Array.isArray(b.x) ? b.x : [])].filter(id => id !== sub.id && c.subs.some(sb => sb.id === id)).slice(0, MAX_SUBS - 1) : [];
   const subs = sub ? [sub, ...x.map(id => c.subs.find(sb => sb.id === id))] : [];
   const n = {};
   for (const node of c.nodes.concat(...subs.map(sb => sb.nodes))) {
@@ -429,7 +675,7 @@ function subMaxed(b, sub) { return sub.nodes.every(node => ((b.n || {})[node.id]
 function canAddSub(b) {
   const c = b && CLASS_BY_ID[b.c]; if (!c || classPoints(b) < SUB_UNLOCK) return false;
   const have = subsOf(b);
-  return have.length < c.subs.length && have.every(sb => subMaxed(b, sb));
+  return have.length < MAX_SUBS && have.every(sb => subMaxed(b, sb));
 }
 // points spent: 1 per rank, plus each subclass
 function buildSpent(b) {

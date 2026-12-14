@@ -23,6 +23,11 @@ const MAPS = [
   { name: 'Islands', bg: ['#10203d', '#2b5c8a'], block: '#e5f1ff', rects: [[120, 560, 240, 40], [520, 620, 240, 40], [920, 560, 240, 40], [330, 390, 160, 24], [790, 390, 160, 24], [560, 230, 160, 24]], spawn: [[240, 520], [1040, 520]] },
   { name: 'The Wall', bg: ['#2b1820', '#6b2f3c'], block: '#ffe2e2', rects: [[100, 620, 1080, 50], [615, 330, 50, 290], [240, 470, 200, 24], [840, 470, 200, 24], [500, 230, 280, 24]], spawn: [[250, 580], [1030, 580]] },
   { name: 'The Bowl', bg: ['#1a1838', '#3f3a7a'], block: '#ece8ff', rects: [[300, 640, 680, 40], [200, 560, 120, 120], [960, 560, 120, 120], [100, 470, 120, 210], [1060, 470, 120, 210], [560, 420, 160, 24], [330, 300, 120, 22], [830, 300, 120, 22]], spawn: [[400, 600], [880, 600]] },
+  { name: 'Sawmill', bg: ['#2a1a10', '#6a4020'], block: '#f6e3c8', rects: [[100, 620, 1080, 50], [250, 460, 220, 24], [810, 460, 220, 24], [540, 320, 200, 24]], spawn: [[220, 580], [1060, 580]] },
+  { name: 'Laser Grid', bg: ['#0a1424', '#1a3a5a'], block: '#dff4ff', rects: [[140, 620, 1000, 50], [200, 480, 200, 24], [880, 480, 200, 24], [540, 400, 200, 24], [330, 320, 160, 24], [790, 320, 160, 24]], spawn: [[240, 580], [1040, 580]] },
+  { name: 'The Forge', bg: ['#2a0e08', '#6a2410'], block: '#ffe6d0', rects: [[100, 620, 380, 50], [800, 620, 380, 50], [560, 470, 160, 24], [180, 460, 180, 24], [920, 460, 180, 24], [480, 320, 320, 24]], spawn: [[200, 580], [1080, 580]] },
+  { name: 'Spike Pit', bg: ['#1a1020', '#4a2040'], block: '#f0e0ff', rects: [[100, 640, 1080, 40], [220, 500, 180, 24], [880, 500, 180, 24], [550, 420, 180, 24], [340, 340, 140, 22], [800, 340, 140, 22], [600, 210, 80, 20]], spawn: [[200, 600], [1080, 600]] },
+  { name: 'Reactor', bg: ['#08201a', '#12503a'], block: '#dfffee', rects: [[160, 620, 960, 50], [260, 470, 180, 24], [840, 470, 180, 24], [560, 340, 160, 24], [120, 330, 120, 22], [1040, 330, 120, 22]], spawn: [[300, 580], [980, 580]] },
 ];
 
 // Arenas grow with the player count. The layouts above are drawn for 1280x720 (two players);
@@ -1028,6 +1033,19 @@ function botInput(p, dt) {
     const d = Math.hypot(f.bx - p.x, f.by - p.y);
     if (d < 150 + r) { inp.mx = Math.sign(p.x - f.bx) || 1; if (L.block > 0.3 && d < 70 + r && p.blockCd <= 0) inp.block = true; }
   }
+  // the newer traps: back off from saws and crushers, step out of vents and beams that are about to fire, hop out of lava
+  for (const w of G.saws || []) {
+    const d = Math.hypot(w.cx - p.x, w.cy - p.y);
+    if (d < w.R + r + 90) { inp.mx = Math.sign(p.x - w.cx) || 1; if (p.grounded && w.cy > p.y - 10 && Math.abs(w.cx - p.x) < w.R + r + 60) inp.jumpPress = true; }
+  }
+  for (const k of G.crushers || []) if (k.st >= 1 && k.st <= 2 && p.x + r > k.x - 30 && p.x - r < k.x + k.w + 30 && p.y < k.bot + 20) inp.mx = p.x < k.x + k.w / 2 ? -1 : 1;
+  for (const j of G.jets || []) if (j.st >= 1 && Math.abs(p.x - j.x) < JET_W + r + 30 && p.y < j.y && p.y > j.y - j.h - r) inp.mx = Math.sign(p.x - j.x) || 1;
+  for (const l of G.lasers || []) {
+    if (l.st < 1) continue;
+    if (l.dir === 'v' && Math.abs(p.x - l.x0) < r + 40 && p.y > l.y0 && p.y < l.y1) inp.mx = Math.sign(p.x - l.x0) || 1;
+    if (l.dir === 'h' && p.grounded && Math.abs(p.y - l.y0) < r + 10 && p.x > l.x0 && p.x < l.x1) inp.jumpPress = true;
+  }
+  for (const l of G.lava || []) if (p.x > l.x0 - 20 && p.x < l.x1 + 20 && p.y + r > l.sy - 60) inp.jumpPress = true;
   return inp;
 }
 
@@ -1444,6 +1462,83 @@ function drawGearMore(c, layer, b, r, color, aim, t) {
   }
   c.restore();
 }
+// The newer subclasses show with an accessory from their `look` in skills.js: { k: kind, c: colour }.
+function subLookOf(b) {
+  const cl = typeof CLASS_BY_ID !== 'undefined' && b && CLASS_BY_ID[b.c];
+  const sb = cl && cl.subs.find(x => x.id === b.s);
+  return sb && sb.look;
+}
+function drawSubLook(c, layer, b, r, color, aim, t) {
+  const L = subLookOf(b); if (!L) return;
+  const S = r / 20, face = Math.cos(aim) >= 0 ? 1 : -1, col = L.c;
+  const fx = Math.cos(aim) * r * 0.22, fy = Math.sin(aim) * r * 0.16;
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = Math.max(1.5, 1.6 * S);
+  const k = L.k;
+  if (layer === 'back') {
+    if (k === 'cape') {
+      const w = Math.sin(t * 6) * 3 * S;
+      c.fillStyle = col; c.beginPath(); c.moveTo(-r * 0.7, -r * 0.35); c.quadraticCurveTo(-face * r * 1.5, r * 0.2 + w, -face * r * 1.35 + w, r * 1.05);
+      c.lineTo(face * r * 0.2, r * 0.95); c.lineTo(r * 0.7, -r * 0.35); c.closePath(); c.fill(); c.stroke();
+    } else if (k === 'aura') {
+      for (let q = 0; q < 6; q++) { const a = t * 1.6 + q * TAU / 6, z = Math.sin(a); if (z > 0) continue; c.fillStyle = col; c.globalAlpha = 0.85; c.beginPath(); c.arc(Math.cos(a) * r * 1.3, Math.sin(a) * r * 0.32 + r * 0.25, 4.2 * S, 0, TAU); c.fill(); }
+    } else if (k === 'tail') {
+      c.strokeStyle = col; c.lineWidth = 6 * S; c.beginPath(); c.moveTo(-face * r * 0.6, r * 0.55);
+      c.bezierCurveTo(-face * r * 1.3, r * 0.7, -face * r * 1.2, r * (0.1 + 0.15 * Math.sin(t * 4)), -face * r * 1.6, -r * 0.1 + 3 * S * Math.sin(t * 4)); c.stroke();
+      c.fillStyle = col; c.globalAlpha = 0.6; for (let q = 0; q < 3; q++) { const ph = (t * 0.8 + q / 3) % 1; c.beginPath(); c.arc(-face * (r * 1.6 + ph * 14 * S), -r * 0.1 - ph * 16 * S, (3 + ph * 5) * S, 0, TAU); c.fill(); }
+    }
+  } else if (layer === 'body') {
+    if (k === 'pads') {
+      for (const sg of [-1, 1]) { c.fillStyle = col; c.beginPath(); c.ellipse(sg * r * 0.88, -r * 0.05, r * 0.34, r * 0.26, sg * 0.5, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(sg * r * 0.88, -r * 0.1, 1.6 * S, 0, TAU); c.fill(); }
+    } else if (k === 'sash') {
+      c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip();
+      c.strokeStyle = col; c.lineWidth = 6 * S; c.beginPath(); c.moveTo(-r, -r * 0.2); c.lineTo(r, r * 0.9); c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1.2 * S; c.beginPath(); c.moveTo(-r, -r * 0.2 + 3 * S); c.lineTo(r, r * 0.9 + 3 * S); c.stroke();
+      c.restore();
+    }
+  } else if (layer === 'face') {
+    const top = -r * 0.92;
+    if (k === 'horns') {
+      for (const sg of [-1, 1]) { c.fillStyle = col; c.beginPath(); c.moveTo(sg * r * 0.3, top + 3 * S); c.quadraticCurveTo(sg * r * 0.85, top - 2 * S, sg * r * 0.78, top - 13 * S); c.quadraticCurveTo(sg * r * 0.6, top - 3 * S, sg * r * 0.62, top + 5 * S); c.closePath(); c.fill(); c.stroke(); }
+    } else if (k === 'crown') {
+      c.fillStyle = col; c.beginPath(); c.moveTo(-r * 0.4, top + 4 * S); c.lineTo(-r * 0.45, top - 7 * S); c.lineTo(-r * 0.2, top - 1 * S); c.lineTo(0, top - 9 * S); c.lineTo(r * 0.2, top - 1 * S); c.lineTo(r * 0.45, top - 7 * S); c.lineTo(r * 0.4, top + 4 * S); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#ff4f6a'; c.beginPath(); c.arc(0, top, 1.6 * S, 0, TAU); c.fill();
+    } else if (k === 'halo') {
+      c.strokeStyle = col; c.lineWidth = 3 * S; c.globalAlpha = 0.9; c.beginPath(); c.ellipse(0, top - 9 * S + Math.sin(t * 3) * 1.5 * S, r * 0.5, r * 0.14, 0, 0, TAU); c.stroke();
+    } else if (k === 'antenna') {
+      const sw = Math.sin(t * 5) * 3 * S; c.lineWidth = 1.8 * S; c.beginPath(); c.moveTo(r * 0.1, top + 2 * S); c.quadraticCurveTo(r * 0.15 + sw, top - 8 * S, r * 0.05 + sw, top - 14 * S); c.stroke();
+      c.globalAlpha = 0.35 + 0.25 * Math.sin(t * 7); c.fillStyle = col; c.beginPath(); c.arc(r * 0.05 + sw, top - 15 * S, 6 * S, 0, TAU); c.fill(); c.globalAlpha = 1;
+      c.fillStyle = col; c.beginPath(); c.arc(r * 0.05 + sw, top - 15 * S, 3.2 * S, 0, TAU); c.fill(); c.stroke();
+    } else if (k === 'mohawk') {
+      c.fillStyle = col; c.beginPath(); c.moveTo(-r * 0.45, top + 5 * S);
+      for (let q = 0; q < 5; q++) { const x0 = -r * 0.45 + q * r * 0.18; c.lineTo(x0 + r * 0.09 - face * 3 * S, top - (9 + (q % 2) * 3) * S); c.lineTo(x0 + r * 0.18, top + 2 * S); }
+      c.closePath(); c.fill(); c.stroke();
+    } else if (k === 'ears') {
+      for (const sg of [-1, 1]) { c.fillStyle = col; c.beginPath(); c.moveTo(sg * r * 0.25, top + 4 * S); c.lineTo(sg * r * 0.62, top - 10 * S); c.lineTo(sg * r * 0.75, top + 7 * S); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#ffb3c6'; c.beginPath(); c.moveTo(sg * r * 0.38, top + 4 * S); c.lineTo(sg * r * 0.6, top - 5 * S); c.lineTo(sg * r * 0.66, top + 5 * S); c.closePath(); c.fill(); }
+    } else if (k === 'visor') {
+      const ey = fy - r * 0.12;
+      c.fillStyle = col; c.globalAlpha = 0.55; c.beginPath(); c.roundRect ? c.roundRect(fx - r * 0.72, ey - r * 0.22, r * 1.44, r * 0.44, 5 * S) : c.rect(fx - r * 0.72, ey - r * 0.22, r * 1.44, r * 0.44); c.fill();
+      c.globalAlpha = 1; c.stroke(); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(fx - r * 0.55, ey - r * 0.16, r * 0.35, 2 * S);
+    } else if (k === 'patch') {
+      const ex = fx - face * r * 0.3, ey = fy - r * 0.12;
+      c.lineWidth = 1.4 * S; c.beginPath(); c.moveTo(-r * 0.95, -r * 0.45); c.lineTo(r * 0.95, -r * 0.05); c.stroke();
+      c.fillStyle = col; c.beginPath(); c.ellipse(ex, ey, r * 0.28, r * 0.26, 0, 0, TAU); c.fill();
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(ex, ey, 1.3 * S, 0, TAU); c.fill();
+    } else if (k === 'flame') {
+      const fl = 1 + 0.15 * Math.sin(t * 13);
+      c.fillStyle = col; c.beginPath(); c.moveTo(-r * 0.35, top + 4 * S); c.quadraticCurveTo(-r * 0.4, top - 10 * S * fl, -r * 0.05, top - 18 * S * fl); c.quadraticCurveTo(0, top - 8 * S, r * 0.15, top - 13 * S * fl); c.quadraticCurveTo(r * 0.45, top - 6 * S, r * 0.35, top + 4 * S); c.closePath(); c.fill();
+      c.fillStyle = '#fff3b0'; c.beginPath(); c.moveTo(-r * 0.15, top + 3 * S); c.quadraticCurveTo(-r * 0.15, top - 6 * S * fl, 0, top - 10 * S * fl); c.quadraticCurveTo(r * 0.18, top - 4 * S, r * 0.15, top + 3 * S); c.closePath(); c.fill();
+    } else if (k === 'scarf') {
+      c.save(); c.beginPath(); c.arc(0, 0, r * 1.02, 0, TAU); c.clip(); c.fillStyle = col; c.fillRect(-r, r * 0.38, 2 * r, r * 0.26); c.restore();
+      const w = Math.sin(t * 8) * 3 * S; c.fillStyle = col;
+      c.beginPath(); c.moveTo(-face * r * 0.6, r * 0.45); c.quadraticCurveTo(-face * r * 1.2, r * 0.4 + w, -face * r * 1.55, r * 0.6 + w); c.lineTo(-face * r * 1.45, r * 0.78 + w); c.quadraticCurveTo(-face * r * 1.1, r * 0.62, -face * r * 0.55, r * 0.62); c.closePath(); c.fill(); c.stroke();
+    } else if (k === 'aura') {
+      for (let q = 0; q < 6; q++) { const a = t * 1.6 + q * TAU / 6; if (Math.sin(a) <= 0) continue; c.fillStyle = col; c.beginPath(); c.arc(Math.cos(a) * r * 1.3, Math.sin(a) * r * 0.32 + r * 0.25, 4.2 * S, 0, TAU); c.fill(); }
+    }
+  }
+  c.restore();
+}
 function drawGear(c, layer, b, r, color, aim, t) {
   if (!b || !b.c) return;
   if (b.c === 'eng' || b.c === 'med' || b.c === 'nin' || b.c === 'gre') { drawGearMore(c, layer, b, r, color, aim, t); return; }
@@ -1672,12 +1767,12 @@ function drawAvatar(c, x, y, r, color, hat, aim, t, build, o = {}) {
 function drawBlob(c, x, y, r, color, hat, aim, t, o = {}) {
   const sqx = o.sqx || 1, sqy = o.sqy || 1;
   c.save(); c.translate(x, y + r * (1 - sqy)); c.scale(sqx, sqy);
-  drawGear(c, 'back', o.build, r, color, aim, t);
+  drawGear(c, 'back', o.build, r, color, aim, t); drawSubLook(c, 'back', o.build, r, color, aim, t);
   c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(3, 5, r, r, 0, 0, TAU); c.fill();
   c.fillStyle = color; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
   c.lineWidth = Math.max(3, r * 0.16); c.strokeStyle = lighten(color, -0.45); c.stroke();
   c.fillStyle = 'rgba(255,255,255,0.28)'; c.beginPath(); c.ellipse(-r * 0.35, -r * 0.4, r * 0.32, r * 0.2, -0.6, 0, TAU); c.fill();
-  drawGear(c, 'body', o.build, r, color, aim, t);
+  drawGear(c, 'body', o.build, r, color, aim, t); drawSubLook(c, 'body', o.build, r, color, aim, t);
   if (o.flash > 0) { c.globalAlpha = o.flash; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.globalAlpha = 1; }
   // face
   const fx = Math.cos(aim) * r * 0.22, fy = Math.sin(aim) * r * 0.16;
@@ -1701,7 +1796,7 @@ function drawBlob(c, x, y, r, color, hat, aim, t, o = {}) {
   if (hurt) { c.fillStyle = '#1a1420'; c.ellipse(fx, fy + r * 0.35, r * 0.12, r * 0.15, 0, 0, TAU); c.fill(); }
   else c.arc(fx, fy + r * 0.2, r * 0.18, 0.2 * Math.PI, 0.8 * Math.PI);
   c.stroke();
-  drawGear(c, 'face', o.build, r, color, aim, t);
+  drawGear(c, 'face', o.build, r, color, aim, t); drawSubLook(c, 'face', o.build, r, color, aim, t);
   drawHat(c, hat, r, t);
   c.restore();
 }
