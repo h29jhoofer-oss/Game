@@ -94,16 +94,20 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const sk = await open(sctx, BASE);
   check('old profiles get a point per level they already have', await sk.evaluate(`UI.prof().sp===8 && document.getElementById('skBadge').textContent==='8'`));
   await sk.evaluate(`document.getElementById('btnSkills').click()`);
-  check('skill tree offers four classes with four subclasses each', await until(sk, `UI.screen==='skills' && document.querySelectorAll('.sk-class').length===4`) && await sk.evaluate(`CLASSES.every(c => c.subs.length===4 && c.pros.length && c.cons.length)`));
+  check('skill tree offers eight classes with four subclasses each', await until(sk, `UI.screen==='skills' && CLASSES.length===8 && document.querySelectorAll('.sk-class').length===8`) && await sk.evaluate(`CLASSES.every(c => c.subs.length===4 && c.pros.length && c.cons.length)`));
   await sk.evaluate(`document.querySelector('.sk-class[data-cls="bru"]').click()`);
   check('subclasses stay locked until four class points', await until(sk, `document.querySelectorAll('.choose[disabled]').length===4 && document.querySelectorAll('.sk-sub .sk-node.can').length===0`));
   for (let i = 0; i < 4; i++) await sk.evaluate(`document.querySelector('.sk-main > .sk-row .sk-node.can').click()`);
   await sk.evaluate(`document.querySelector('.choose[data-sub="bers"]:not([disabled])').click()`);
   check('choosing a subclass costs two points and changes stats', await until(sk, `UI.prof().sp===2 && UI.prof().build.s==='bers' && computeStats([], UI.prof().build).lifesteal > 0 && computeStats([], UI.prof().build).maxhp > BASE_STATS.maxhp`)
     && await sk.evaluate(`document.querySelectorAll('.sk-sub.chosen .sk-node.can').length===3 && document.querySelectorAll('.sk-sub.other').length===3`));
+  await sk.evaluate(`document.querySelector('.sk-node.can[data-node="be_rage"]')?.click()`);
+  check("Guardian's Shield Burst blasts nearby enemies", await sk.evaluate(`(()=>{
+    const st = computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1 } }), st0 = computeStats([], { c: 'bru', s: 'guard', n: {} });
+    return st.blockBlast === 20 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 40 && 40 < 50; })()`));
   sk.on('dialog', d => d.accept());
   await sk.evaluate(`document.getElementById('skReset').click()`);
-  check('reset gives every point back', await until(sk, `UI.prof().sp===8 && UI.prof().build===null && document.querySelectorAll('.sk-class').length===4`));
+  check('reset gives every point back', await until(sk, `UI.prof().sp===8 && UI.prof().build===null && document.querySelectorAll('.sk-class').length===CLASSES.length`));
   await sk.evaluate(`(()=>{ const p = UI.prof(); p.streak = 6; p.xp = 0; p.lvl = 1; })()`);
   await sk.evaluate(`document.getElementById('skClose').click(); document.getElementById('btnBot').click()`);
   await until(sk, `G.mode==='bot'`);

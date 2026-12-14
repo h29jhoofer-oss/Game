@@ -14,7 +14,7 @@ const BASE_STATS = {
   // dash speed; bubble: hits popped for free each round; airDmg/firstDmg/lastDmg: damage bonuses in the
   // air / on the first shot of a full magazine / on the last bullet; bounceDmg: per bounce; recoil: kick
   pierce: 0, wave: 0, accel: 0, grow: 0, execute: 0, stun: 0, thorns: 0, killHeal: 0, adren: 0, dash: 0,
-  bubble: 0, airDmg: 0, firstDmg: 0, lastDmg: 0, bounceDmg: 0, recoil: 1,
+  bubble: 0, airDmg: 0, firstDmg: 0, lastDmg: 0, bounceDmg: 0, recoil: 1, blockBlast: 0,
 };
 
 const CARDS = [

@@ -482,15 +482,15 @@ const UI = (() => {
     const b = prof.build, body = $('skBody');
     if (!b) {
       body.innerHTML = `<div class="sk-classes">${CLASSES.map((c, k) => `<div class="sk-class" data-cls="${c.id}" style="--cc:${c.color};animation-delay:${k * 0.08}s">
-        <canvas class="sk-av" width="340" height="250" data-c="${c.id}"></canvas><h3>${c.icon} ${c.name}</h3><div class="tg">${c.tag}</div>
+        <div class="top"><canvas class="sk-av sm" width="240" height="180" data-c="${c.id}"></canvas><div><h3>${c.icon} ${c.name}</h3><div class="tg">${c.tag}</div></div></div>
         <ul class="sk-list">${c.pros.map(x => `<li class="good">${x}</li>`).join('')}${c.cons.map(x => `<li class="bad">${x}</li>`).join('')}</ul>
-        <div class="subs">${c.subs.map(sb => `<div>${sb.icon} <b>${sb.name}</b> — ${sb.sig.name}</div>`).join('')}</div>
-        <div class="pick">Choose ${c.name}</div></div>`).join('')}</div>`;
+        <div class="subs">${c.subs.map(sb => `<div title="${sb.sig.name}: ${sb.sig.desc}">${sb.icon} ${sb.name}</div>`).join('')}</div>
+        <div class="pick">Choose</div></div>`).join('')}</div>`;
       body.querySelectorAll('.sk-class').forEach(el => {
         el.onmouseenter = () => SFX.hover();
         el.onclick = () => { prof.build = { c: el.dataset.cls, s: '', n: {} }; save(); SFX.levelUp(); toast(CLASS_BY_ID[el.dataset.cls].icon + ' You are now a ' + CLASS_BY_ID[el.dataset.cls].name + '!'); renderSkills(); };
       });
-      $('skStats').innerHTML = '<span>Pick a class to start your tree. You can reset it any time and get every point back.</span>';
+      $('skStats').innerHTML = '';
       $('skReset').classList.add('hidden');
       return;
     }
@@ -556,12 +556,12 @@ const UI = (() => {
       row('Shots/s', 1 / s0.rate, 1 / s1.rate, f1), row('Ammo', s0.ammo, s1.ammo, i), row('Reload', s0.reload, s1.reload, v => v.toFixed(2) + 's', false),
       row('Bullet speed', s0.bspeed, s1.bspeed, i), row('Block cooldown', s0.blockCd, s1.blockCd, v => v.toFixed(1) + 's', false),
     ];
-    const extra = [['Armor', 'armor', pct], ['Dodge', 'dodge', pct], ['Crit', 'crit', pct], ['Lifesteal', 'lifesteal', pct], ['Bounces', 'bounces', i], ['Explosions', 'explode', i], ['Air jumps', 'airJumps', i], ['Regen/s', 'regen', i], ['Splits', 'split', i]];
+    const extra = [['Armor', 'armor', pct], ['Dodge', 'dodge', pct], ['Crit', 'crit', pct], ['Lifesteal', 'lifesteal', pct], ['Bounces', 'bounces', i], ['Explosions', 'explode', i], ['Air jumps', 'airJumps', i], ['Regen/s', 'regen', i], ['Splits', 'split', i], ['Block blast', 'blockBlast', i], ['Thorns', 'thorns', i], ['Bubbles', 'bubble', i], ['Revives', 'revives', i], ['KO heal', 'killHeal', i], ['Execute', 'execute', pct], ['Air damage', 'airDmg', pct], ['Stun', 'stun', v => v.toFixed(2) + 's'], ['Ramming', 'ram', i], ['Pierce', 'pierce', i]];
     for (const [l, k, fmt] of extra) if (s1[k] !== s0[k]) parts.push(row(l, s0[k], s1[k], fmt));
     if (s1.homing > s0.homing) parts.push('<span class="up">Homing ▲</span>');
     if (s1.poison > s0.poison) parts.push(`<span class="up">Poison ${pct(s1.poison)} ▲</span>`);
     if (s1.slow > s0.slow) parts.push(`<span class="up">Slow ${pct(s1.slow)} ▲</span>`);
-    for (const [l, k] of [['Reflect', 'reflect'], ['Blink', 'blink'], ['Shockwave', 'shock'], ['Ghost rounds', 'ghost']]) if (s1[k] && !s0[k]) parts.push(`<span class="up">${l} ✓</span>`);
+    for (const [l, k] of [['Reflect', 'reflect'], ['Blink', 'blink'], ['Shockwave', 'shock'], ['Ghost rounds', 'ghost'], ['Drone', 'drone'], ['Dash', 'dash']]) if (s1[k] && !s0[k]) parts.push(`<span class="up">${l} ✓</span>`);
     $('skStats').innerHTML = parts.join('');
   }
   // your blob wearing each class (class cards) or your current build (tree)
@@ -570,7 +570,7 @@ const UI = (() => {
     document.querySelectorAll('.sk-av').forEach((cv, k) => {
       const g = cv.getContext('2d'), w = cv.width, h = cv.height, r = h * 0.24;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
-      const hover = cv.parentElement.matches(':hover'), tt = t + k * 0.7;
+      const hover = cv.closest('.sk-class, .sk-info').matches(':hover'), tt = t + k * 0.7;
       const hop = Math.abs(Math.sin(tt * (hover ? 5 : 2.2))) * h * (hover ? 0.1 : 0.06);
       const build = { c: cv.dataset.c, s: cv.dataset.s || '', n: {} };
       const aim = hover || cv.dataset.n ? Math.sin(tt * 1.3) * 0.5 - 0.15 : -0.25 + Math.sin(tt * 0.8) * 0.2;

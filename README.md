@@ -88,7 +88,7 @@ Gamepads work too. Winning earns XP, and levelling up unlocks hats.
 
 **Skill tree** (🌳 button on the menu). Every level you gain gives skill points equal to your win
 streak, from ×1 up to ×5, so a 4-win streak turns one level into 4 points. Profiles from before the
-tree get one point per level they already had. Pick one of four classes (free); spend 4 points in
+tree get one point per level they already had. Pick one of eight classes (free); spend 4 points in
 its tree to unlock its four subclasses, and choosing one costs 2 more. Reset any time to get every
 point back. Your build goes with you into online matches, and it changes how your scrapper looks:
 each class has its own gear and weapon (revolver and bandolier, armor and hand cannon, mask, scarf and
@@ -101,6 +101,13 @@ Sharpshooter's monocle scope, the Phantom's hood and ghostly tail, or the Hexer'
 | 🛡️ Bruiser | +30% HP, armor | slower, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) · 🥊 Brawler (dash and ram) · 🌵 Thornback (thorns) |
 | 🌀 Trickster | speed, extra air jump | −20% HP | 👻 Phantom (blink, dodge) · 🧪 Saboteur (poison, slow) · 🤸 Acrobat (air damage, rocket jumps) · 🎲 Gambler (crits and dodges) |
 | ✨ Arcanist | bounces, homing | less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) · ❄️ Cryomancer (slow and stun) · ⏳ Chronomancer (accelerating bullets, quick blocks) |
+| 🔧 Engineer | more ammo, faster reload | less damage, slower | 🤖 Mechanic (helper drone) · 🛠️ Gunsmith (burst fire) · 🔌 Tesla (shock blocks, stuns) · 🧱 Fortifier (bubble shields) |
+| 🩺 Medic | regeneration, healing blocks | less damage | ⛑️ Field Medic (big regen) · 🐦‍⬛ Plague Doctor (poison) · 🩸 Hemomancer (lifesteal) · 😇 Guardian Angel (revive) |
+| 🥷 Ninja | speed, dash block, smaller | −25% HP | 🌑 Shadow (dodge) · ✴️ Shuriken (spread of curving shots) · ⚔️ Ronin (crits, execute) · 🍃 Wind Walker (air combat) |
+| 💣 Grenadier | explosive bullets, damage, knockback | slower fire, bullets drop | 💥 Bombardier (huge blasts) · 🎇 Cluster (shrapnel) · 🚀 Rocketeer (rockets, launch) · 🏗️ Demolisher (knockback, stuns) |
+
+The Guardian's **Shield Burst** skill turns every block into a mini supernova: 20 damage, or 40 at
+two ranks (the Supernova card does 50).
 
 Online play uses WebRTC through [PeerJS](https://peerjs.com) (MIT, bundled in `scrappers/`) and its
 free public matchmaking server. Some school or office networks block that. When the direct link
