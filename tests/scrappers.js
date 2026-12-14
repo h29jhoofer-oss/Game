@@ -87,6 +87,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await sk.evaluate(`UI.showResults(G.me)`); // a win: streak 7, so x5
   check('level-ups pay points times the win streak, capped at x5', await until(sk, `UI.prof().lvl>=2 && UI.prof().sp === 8 + (UI.prof().lvl-1)*5`, 2000)
     && await until(sk, `document.getElementById('resSkill').textContent.includes('× 5 streak')`, 6000));
+  check('every class and subclass has its own look', await sk.evaluate(`(()=>{
+    const cv = document.createElement('canvas'); cv.width = cv.height = 160; const g = cv.getContext('2d');
+    const pic = b => { g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,160,160); drawAvatar(g, 70, 90, 30, '#ff8a3d', 'none', 0, 1, b); return cv.toDataURL(); };
+    const seen = new Set([pic(null)]);
+    for (const c of CLASSES) { seen.add(pic({c:c.id,s:'',n:{}})); for (const sb of c.subs) seen.add(pic({c:c.id,s:sb.id,n:{}})); }
+    return seen.size === 13; })()`) && await sk.evaluate(`document.querySelectorAll('.sk-av').length >= 1`));
   check('skill tree runs without errors', sk.errors.length === 0, sk.errors.join(' | '));
   await sctx.close();
 

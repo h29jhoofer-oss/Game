@@ -78,7 +78,10 @@ Gamepads work too. Winning earns XP, and levelling up unlocks hats.
 streak, from ×1 up to ×5, so a 4-win streak turns one level into 4 points. Profiles from before the
 tree get one point per level they already had. Pick one of four classes (free); spend 4 points in
 its tree to unlock its two subclasses, and choosing one costs 2 more. Reset any time to get every
-point back. Your build goes with you into online matches.
+point back. Your build goes with you into online matches, and it changes how your scrapper looks:
+each class has its own gear and weapon (revolver and bandolier, armor and hand cannon, mask, scarf and
+crossbow, or orbiting motes and a wand), and each subclass adds something more, like the
+Sharpshooter's monocle scope, the Phantom's hood and ghostly tail, or the Hexer's third eye.
 
 | Class | Strengths | Weaknesses | Subclasses |
 |---|---|---|---|
