@@ -135,6 +135,7 @@ function computeStats(cardIds, build) {
   s.shots = Math.min(15, s.shots);
   s.armor = Math.min(0.6, s.armor); s.dodge = Math.min(0.35, s.dodge); s.crit = Math.min(0.6, s.crit);
   s.blockCd = Math.max(0.6, s.blockCd);
+  if (s.blockBlast > 0) s.blockCd = Math.max(5, s.blockCd); // Shield Burst is strong: it can't come back fast
   s.pierce = Math.min(5, s.pierce); s.bubble = Math.min(5, s.bubble); s.stun = Math.min(0.8, s.stun);
   s.wave = Math.min(2.5, s.wave); s.accel = Math.min(3, s.accel); s.grow = Math.min(40, s.grow); s.recoil = Math.min(9, s.recoil);
   return s;

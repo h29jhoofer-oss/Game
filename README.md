@@ -63,6 +63,10 @@ in view.
 **Living arenas.** Every map has something out to get you: moving platforms you can ride, wooden
 boards that crack and fall a moment after you step on them (they grow back), spike strips, and
 spiked flails that swing or spin on a chain. Hazards hurt everyone, so knock people into them.
+Five arenas are built around nastier traps: **Sawmill** (spinning saw blades on rails), **Laser Grid**
+(beams that flicker a warning, then fire), **The Forge** (spiked crushers, flame vents and a lava pit
+that throws you back out, burnt), **Spike Pit** (a spiked floor, flails and a saw) and **Reactor**
+(alternating laser walls and a flame vent). The Plaza got a flame vent too.
 
 **Cards.** There are 91 cards. Besides the classics (more bullets, bounces, explosions, poison,
 homing, lifesteal) there are piercing rounds, snaking bullets, bullets that speed up or snowball
@@ -93,8 +97,8 @@ Gamepads work too. Winning earns XP, and levelling up unlocks hats.
 **Skill tree** (🌳 button on the menu). Every level you gain gives skill points equal to your win
 streak, from ×1 up to ×5, so a 4-win streak turns one level into 4 points. Profiles from before the
 tree get one point per level they already had. Pick one of eight classes (free); spend 4 points in
-its tree to unlock its four subclasses, and choosing one costs 2 more. Max out every skill in your
-subclass and you can add another one (2 points each, all four if you like); your first subclass
+its tree to unlock its eight subclasses, and choosing one costs 2 more. Max out every skill in your
+subclass and you can add a second one for 2 more points (two is the limit); your first subclass
 keeps setting your look. Reset any time to get every
 point back. Your build goes with you into online matches, and it changes how your scrapper looks:
 each class has its own gear and weapon (revolver and bandolier, armor and hand cannon, mask, scarf and
@@ -103,17 +107,21 @@ Sharpshooter's monocle scope, the Phantom's hood and ghostly tail, or the Hexer'
 
 | Class | Strengths | Weaknesses | Subclasses |
 |---|---|---|---|
-| 🎯 Gunslinger | fire rate, bullet speed | less HP | 🔭 Sharpshooter (critical hits) · 🤠 Desperado (extra bullet per shot) · ⭐ Bounty Hunter (execute) · 🃏 Trick Shot (bank shots) |
-| 🛡️ Bruiser | +30% HP, armor | slower, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) · 🥊 Brawler (dash and ram) · 🌵 Thornback (thorns) |
-| 🌀 Trickster | speed, extra air jump | −20% HP | 👻 Phantom (blink, dodge) · 🧪 Saboteur (poison, slow) · 🤸 Acrobat (air damage, rocket jumps) · 🎲 Gambler (crits and dodges) |
-| ✨ Arcanist | bounces, homing | less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) · ❄️ Cryomancer (slow and stun) · ⏳ Chronomancer (accelerating bullets, quick blocks) |
-| 🔧 Engineer | more ammo, faster reload | less damage, slower | 🤖 Mechanic (helper drone) · 🛠️ Gunsmith (burst fire) · 🔌 Tesla (shock blocks, stuns) · 🧱 Fortifier (bubble shields) |
-| 🩺 Medic | regeneration, healing blocks | less damage | ⛑️ Field Medic (big regen) · 🐦‍⬛ Plague Doctor (poison) · 🩸 Hemomancer (lifesteal) · 😇 Guardian Angel (revive) |
-| 🥷 Ninja | speed, dash block, smaller | −25% HP | 🌑 Shadow (dodge) · ✴️ Shuriken (spread of curving shots) · ⚔️ Ronin (crits, execute) · 🍃 Wind Walker (air combat) |
-| 💣 Grenadier | explosive bullets, damage, knockback | slower fire, bullets drop | 💥 Bombardier (huge blasts) · 🎇 Cluster (shrapnel) · 🚀 Rocketeer (rockets, launch) · 🏗️ Demolisher (knockback, stuns) |
+| 🎯 Gunslinger | fire rate, bullet speed | less HP | 🔭 Sharpshooter (critical hits) · 🤠 Desperado (extra bullet per shot) · ⭐ Bounty Hunter (execute) · 🃏 Trick Shot (bank shots) · 🤺 Duelist (strong first shot, longer blocks) · 🏴 Outlaw (poison) · 🔫 Gatling (more ammo and fire rate) · 🏹 Ranger (fast, flat shots) |
+| 🛡️ Bruiser | +30% HP, armor | slower, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) · 🥊 Brawler (dash and ram) · 🌵 Thornback (thorns) · 🗿 Titan (huge HP) · ⚔️ Viking (heal on knockouts) · 🤼 Wrestler (body slams) · 🚩 Warlord (regen, healing blocks) |
+| 🌀 Trickster | speed, extra air jump | −20% HP | 👻 Phantom (blink, dodge) · 🧪 Saboteur (poison, slow) · 🤸 Acrobat (air damage, rocket jumps) · 🎲 Gambler (crits and dodges) · 🎩 Illusionist (dodge, blink) · 🤡 Jester (snaking, bouncing shots) · 🦝 Thief (lifesteal, knockout heals) · 🪆 Puppeteer (homing, slow) |
+| ✨ Arcanist | bounces, homing | less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) · ❄️ Cryomancer (slow and stun) · ⏳ Chronomancer (accelerating bullets, quick blocks) · 🔥 Pyromancer (burning shots) · 🌑 Voidcaller (shots through walls) · 🪨 Runesmith (bubble shield) · 🌠 Starcaller (growing, piercing shots) |
+| 🔧 Engineer | more ammo, faster reload | less damage, slower | 🤖 Mechanic (helper drone) · 🛠️ Gunsmith (burst fire) · 🔌 Tesla (shock blocks, stuns) · 🧱 Fortifier (bubble shields) · 🔦 Laser Tech (fast, piercing shots) · 🧲 Magneteer (homing, push-away blocks) · 🔩 Scrapper (blocks reload, knockout heals) · ⚗️ Chemist (poison clouds) |
+| 🩺 Medic | regeneration, healing blocks | less damage | ⛑️ Field Medic (big regen) · 🐦‍⬛ Plague Doctor (poison) · 🩸 Hemomancer (lifesteal) · 😇 Guardian Angel (revive) · 🔪 Surgeon (crits, execute) · 🌿 Herbalist (huge regen) · 💊 Pharmacist (speed when hurt, healing blocks) · 💀 Necromancer (knockout heals, lifesteal) |
+| 🥷 Ninja | speed, dash block, smaller | −25% HP | 🌑 Shadow (dodge) · ✴️ Shuriken (spread of curving shots) · ⚔️ Ronin (crits, execute) · 🍃 Wind Walker (air combat) · 🗡️ Assassin (execute, poison) · 🧘 Monk (regen, long blocks) · 👹 Oni (rage, HP) · 💨 Smoke Bomb (blink, slow) |
+| 💣 Grenadier | explosive bullets, damage, knockback | slower fire, bullets drop | 💥 Bombardier (huge blasts) · 🎇 Cluster (shrapnel) · 🚀 Rocketeer (rockets, launch) · 🏗️ Demolisher (knockback, stuns) · 🎯 Mortar (high arcing shells) · ⛏️ Sapper (slow and stun) · 🔥 Firebug (burning shots) · ⛓️ Chain Reaction (bouncing shells) |
 
 The Guardian's **Shield Burst** skill turns every block into a mini supernova: 20 damage, or 40 at
-two ranks (the Supernova card does 50).
+two ranks (the Supernova card does 50). It's strong, so with Shield Burst your block can't come back
+faster than every 5 seconds.
+
+**Balance.** Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
+Guardian Angel, Thornback and Berserker were toned down.
 
 Online play uses WebRTC through [PeerJS](https://peerjs.com) (MIT, bundled in `scrappers/`) and its
 free public matchmaking server. Some school or office networks block that. When the direct link
