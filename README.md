@@ -127,6 +127,8 @@ Pistol Whip · Trickster: Jester's Joy Buzzer (stuns) · Arcanist: Cryomancer's 
 Engineer: Scrapper's Wrench Swing · Medic: Plague Doctor's Miasma (poisons) · Ninja: Monk's Palm Strike
 (huge knockback, short stun) · Grenadier: Demolisher's Sledgehammer.
 
+**Your own shots are safe.** Your bullets pass through you and never curve toward you, and your own explosions push you (rocket jumps still work) but never hurt you. Switch it back on the tuning page (Rules & traps → Bullets).
+
 **Balance.** Bullets that pass through walls (Voidcaller, the Phantom card) lose half their damage
 for each wall. The Hexer heals at most 20% of the damage it deals. Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
 Guardian Angel, Thornback and Berserker were toned down.

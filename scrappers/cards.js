@@ -3,7 +3,7 @@
 // Game rules and trap numbers that are not part of any card or skill. tune.html can change them
 // (see tune.js); online, everyone in a room plays with the host's numbers.
 const TUNE = {
-  winRounds: 10, maxSubs: 2, subUnlock: 4, subCost: 2, streakCap: 5,
+  winRounds: 10, selfHit: 0, maxSubs: 2, subUnlock: 4, subCost: 2, streakCap: 5,
   homingTurn: 4.5, ghostWall: 0.5,
   burstMinCd: 5, meleeMinCd: 5, burstRadius: 250, burstKnock: 1150, novaDmg: 50, novaRadius: 320, novaHeal: 25, shockDmg: 30, shockRadius: 170,
   spikeDmg: 22, flailDmg: 26, sawDmg: 24, laserDmg: 20, crusherDmg: 34, jetDmg: 18, lavaDmg: 30, lavaBounce: 1250, trapCooldown: 0.55, dummyHp: 300,

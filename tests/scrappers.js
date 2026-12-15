@@ -245,6 +245,13 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check('the in-game switches stop them moving and shooting', await rp.evaluate(`(async()=>{ await new Promise(r => setTimeout(r, 1500)); G.bullets = [];
     const xs = G.players.slice(1).map(p => p.x); await new Promise(r => setTimeout(r, 1500));
     return !G.prc.move && !G.prc.shoot && !G.bullets.some(b => b.o > 0) && G.players.slice(1).every((p, k) => !p.alive || Math.abs(p.x - xs[k]) < 40); })()`));
+  check('your own bullets and explosions never hurt you (explosions still push you)', await rp.evaluate(`(async()=>{
+    const me = G.players[0]; me.alive = true; me.hp = me.st.maxhp; me.blockT = 0; const hp = me.hp;
+    G.bullets = [{ id: 'self', o: 0, x: me.x - 60, y: me.y, vx: 900, vy: 0, r: 5, d: 40, bn: 0, ex: 0, hm: 1, gh: 0, lf: 3, ps: 0, sl: 0, kb: 300, sp: 0, gv: 0, ls: 0, bh: 0, age: 1, trail: [], hidden: 0, dead: false }];
+    for (let k = 0; k < 40; k++) updateBullets(1 / 240);
+    const vx0 = me.vx; explosion(me.x - 30, me.y, 120, 40, 0, 600);
+    const pushed = me.vx > vx0 + 50; G.bullets = [];
+    return me.hp === hp && pushed; })()`));
   check('test range runs without errors', !rp.errors.length, rp.errors.join(' | '));
   await rc.close();
 
