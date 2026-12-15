@@ -15,6 +15,7 @@ const BASE_STATS = {
   // air / on the first shot of a full magazine / on the last bullet; bounceDmg: per bounce; recoil: kick
   pierce: 0, wave: 0, accel: 0, grow: 0, execute: 0, stun: 0, thorns: 0, killHeal: 0, adren: 0, dash: 0,
   bubble: 0, airDmg: 0, firstDmg: 0, lastDmg: 0, bounceDmg: 0, recoil: 1, blockBlast: 0,
+  power: 1, // scales all the damage you deal (the Bruiser hits softer)
 };
 
 const CARDS = [
@@ -135,6 +136,7 @@ function computeStats(cardIds, build) {
   s.shots = Math.min(15, s.shots);
   s.armor = Math.min(0.6, s.armor); s.dodge = Math.min(0.35, s.dodge); s.crit = Math.min(0.6, s.crit);
   s.blockCd = Math.max(0.6, s.blockCd);
+  if (s.power !== 1) { s.dmg *= s.power; s.ram *= s.power; s.thorns *= s.power; s.blockBlast *= s.power; }
   if (s.blockBlast > 0) s.blockCd = Math.max(5, s.blockCd); // Shield Burst is strong: it can't come back fast
   s.pierce = Math.min(5, s.pierce); s.bubble = Math.min(5, s.bubble); s.stun = Math.min(0.8, s.stun);
   s.wave = Math.min(2.5, s.wave); s.accel = Math.min(3, s.accel); s.grow = Math.min(40, s.grow); s.recoil = Math.min(9, s.recoil);

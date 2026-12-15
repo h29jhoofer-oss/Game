@@ -835,12 +835,12 @@ function doBlock(p) {
   }
   if (s.nova) {
     p.hp = Math.min(s.maxhp, p.hp + 25);
-    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 320, d: 50 * s.nova, kb: 1450, nv: 1 }; send(ev); applyAoe(ev);
+    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 320, d: 50 * s.nova * s.power, kb: 1450, nv: 1 }; send(ev); applyAoe(ev);
   }
   if (s.blockBlast && !s.nova) { // Guardian's Shield Burst: a smaller supernova
     const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 250, d: s.blockBlast, kb: 1150, nv: 2 }; send(ev); applyAoe(ev);
   }
-  if (s.shock) { const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 170, d: 30 * s.shock, kb: 950 }; send(ev); applyAoe(ev); }
+  if (s.shock) { const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 170, d: 30 * s.shock * s.power, kb: 950 }; send(ev); applyAoe(ev); }
 }
 function blinkFx(ox, oy, x, y, color) {
   for (let k = 0; k <= 8; k++) part({ x: lerp(ox, x, k / 8), y: lerp(oy, y, k / 8), type: 'ghost', size: 16, color, life: 0.15 + k * 0.03, max: 0.4 });
