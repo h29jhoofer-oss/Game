@@ -110,7 +110,7 @@ Sharpshooter's monocle scope, the Phantom's hood and ghostly tail, or the Hexer'
 | 🎯 Gunslinger | fire rate, bullet speed | less HP | 🔭 Sharpshooter (critical hits) · 🤠 Desperado (extra bullet per shot) · ⭐ Bounty Hunter (execute) · 🃏 Trick Shot (bank shots) · 🤺 Duelist (strong first shot, longer blocks) · 🏴 Outlaw (poison) · 🔫 Gatling (more ammo and fire rate) · 🏹 Ranger (fast, flat shots) |
 | 🛡️ Bruiser | +30% HP, armor | much slower (−24%), deals 25% less damage, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) · 🥊 Brawler (dash and ram) · 🌵 Thornback (thorns) · 🗿 Titan (huge HP) · ⚔️ Viking (heal on knockouts) · 🤼 Wrestler (body slams) · 🚩 Warlord (regen, healing blocks) |
 | 🌀 Trickster | speed, extra air jump | −20% HP | 👻 Phantom (blink, dodge) · 🧪 Saboteur (poison, slow) · 🤸 Acrobat (air damage, rocket jumps) · 🎲 Gambler (crits and dodges) · 🎩 Illusionist (dodge, blink) · 🤡 Jester (snaking, bouncing shots) · 🦝 Thief (lifesteal, knockout heals) · 🪆 Puppeteer (homing, slow) |
-| ✨ Arcanist | bounces, homing | −30% HP (glass cannon), less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) · ❄️ Cryomancer (slow and stun) · ⏳ Chronomancer (accelerating bullets, quick blocks) · 🔥 Pyromancer (burning shots) · 🌑 Voidcaller (shots through walls) · 🪨 Runesmith (bubble shield) · 🌠 Starcaller (growing, piercing shots) |
+| ✨ Arcanist | bounces, slight homing (capped well below one Seeker card) | −30% HP (glass cannon), less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) · ❄️ Cryomancer (slow and stun) · ⏳ Chronomancer (accelerating bullets, quick blocks) · 🔥 Pyromancer (burning shots) · 🌑 Voidcaller (shots through walls) · 🪨 Runesmith (bubble shield) · 🌠 Starcaller (growing, piercing shots) |
 | 🔧 Engineer | more ammo, faster reload | less damage, slower | 🤖 Mechanic (helper drone) · 🛠️ Gunsmith (burst fire) · 🔌 Tesla (shock blocks, stuns) · 🧱 Fortifier (bubble shields) · 🔦 Laser Tech (fast, piercing shots) · 🧲 Magneteer (homing, push-away blocks) · 🔩 Scrapper (blocks reload, knockout heals) · ⚗️ Chemist (poison clouds) |
 | 🩺 Medic | regeneration, healing blocks | less damage | ⛑️ Field Medic (big regen) · 🐦‍⬛ Plague Doctor (poison) · 🩸 Hemomancer (lifesteal) · 😇 Guardian Angel (revive) · 🔪 Surgeon (crits, execute) · 🌿 Herbalist (huge regen) · 💊 Pharmacist (speed when hurt, healing blocks) · 💀 Necromancer (knockout heals, lifesteal) |
 | 🥷 Ninja | speed, dash block, smaller | −25% HP | 🌑 Shadow (dodge) · ✴️ Shuriken (spread of curving shots) · ⚔️ Ronin (crits, execute) · 🍃 Wind Walker (air combat) · 🗡️ Assassin (execute, poison) · 🧘 Monk (regen, long blocks) · 👹 Oni (rage, HP) · 💨 Smoke Bomb (blink, slow) |
@@ -120,7 +120,8 @@ The Guardian's **Shield Burst** skill turns every block into a mini supernova th
 nearby back but barely scratches them (3 damage, 6 at two ranks). It recharges slowly: with Shield
 Burst your block takes at least 8 seconds to come back, and it starts every round still charging.
 
-**Balance.** Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
+**Balance.** Bullets that pass through walls (Voidcaller, the Phantom card) lose half their damage
+for each wall. The Hexer heals at most 20% of the damage it deals. Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
 Guardian Angel, Thornback and Berserker were toned down.
 
 Online play uses WebRTC through [PeerJS](https://peerjs.com) (MIT, bundled in `scrappers/`) and its

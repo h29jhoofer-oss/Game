@@ -653,6 +653,10 @@ function updateBullets(dt) {
           break;
         }
         if (b.dead) break;
+      } else { // ghost bullets lose half their damage each time they go through a wall
+        const inW = solids().some(rc => circleRect(b.x, b.y, b.r, rc));
+        if (inW && !b.inW) { b.d *= 0.5; burst(b.x, b.y, 6, ['#b9a8ff', '#ffffff'], 160, { type: 'spark', lmin: 0.1, lmax: 0.25 }); }
+        b.inW = inW;
       }
       for (const p of G.players) {
         if (!p.alive || p.gone || (p.i === b.o && b.age < 0.3) || (b.hv && b.hv.includes(p.i)) || ally(G.players[b.o], p)) continue;
