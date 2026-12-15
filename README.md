@@ -160,4 +160,4 @@ smooth, and since the brokers are public, nothing private should be sent through
 relay is blocked, a phone hotspot usually works. Add `?net=relay` to the link to skip the direct
 attempt.
 
-Tests: `node tests/scrappers.js` (needs Playwright).
+Tests: `node tests/scrappers.js` (needs Playwright). Before deploying, run `python3 tools/stamp-scrappers.py`: it tags each script with a hash of its contents so browsers never mix a new page with old cached scripts.
