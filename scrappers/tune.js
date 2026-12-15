@@ -67,6 +67,7 @@ const Tune = (() => {
     ['Traps', 'jetDmg', 'Flame jets: damage', 0, 500, 1],
     ['Traps', 'lavaDmg', 'Lava: damage', 0, 500, 1],
     ['Traps', 'lavaBounce', 'Lava: how hard it throws you out', 0, 5000, 50],
+    ['Test range', 'dummyHp', 'Test dummies: health', 1, 100000, 10],
     ['Traps', 'trapCooldown', 'Seconds before the same player can be hurt by a trap again', 0.05, 10, 0.05],
   ].map(([group, k, label, min, max, step]) => ({ group, k, label, min, max, step, def: k.startsWith('rar') ? RAR0[+k[3]] : TUNE0[k] }));
 

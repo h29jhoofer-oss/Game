@@ -199,6 +199,25 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     && await until(dg, `G.players.length===4 && JSON.stringify(G.teams)==='[0,1,0,1]'`));
   check('online duos run without errors', !dh.errors.length && !dg.errors.length, [...dh.errors, ...dg.errors].join(' | '));
 
+  // ---- test range: dummies that stand still but take hits like a player
+  const rc = await browser.newContext();
+  const rp = await open(rc, BASE);
+  await rp.click('#btnTest');
+  check('the test range opens with one 300 HP dummy', await until(rp, `G.mode==='test' && G.phase==='fight' && G.players.length===2 && G.players[1].ctrl==='dummy' && G.players[1].hp===300`));
+  await rp.click('#tbSpawn'); await rp.keyboard.press('KeyF');
+  check('the button and F spawn more dummies', await until(rp, `G.players.length===4 && G.players.slice(1).every(p => p.hp===300)`));
+  check('dummies get knocked back and poisoned, but never walk', await rp.evaluate(`(async()=>{ const d = G.players[1], x0 = d.x;
+    hurtLocal(d, 20, 0, 900, -300, { poison: 10 }); await new Promise(r => setTimeout(r, 1200));
+    return d.x - x0 > 100 && d.hp < 275 && d.poisonT > 0 && Math.abs(d.vx) < 1 && d.dTotal > 25; })()`));
+  check('knocked-out dummies come back and nothing is scored', await rp.evaluate(`(async()=>{ const d = G.players[2]; hurtLocal(d, 9999, 0, 0, 0, {}); const dead = !d.alive;
+    await new Promise(r => setTimeout(r, 2000)); return dead && d.alive && d.hp === 300 && G.phase === 'fight' && G.scores.every(x => !x); })()`));
+  await rp.selectOption('#tbCard', await rp.evaluate(`CARDS.find(c => c.rar === 3).id`)); await rp.click('#tbGive');
+  check('the panel gives you any card and takes them away', await rp.evaluate(`G.players[0].cards.length === 1`) && (await rp.click('#tbNoCards'), await rp.evaluate(`G.players[0].cards.length === 0`)));
+  await rp.click('#tbClear');
+  check('remove dummies clears the range', await rp.evaluate(`G.players.length === 1`));
+  check('test range runs without errors', !rp.errors.length, rp.errors.join(' | '));
+  await rc.close();
+
   // ---- tuning page: every number can be changed, it is saved, the game uses it, and guests use the host's numbers
   const tc = await browser.newContext();
   const tp = await open(tc, BASE.replace('index.html', 'tune.html'));

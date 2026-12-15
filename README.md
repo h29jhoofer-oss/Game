@@ -124,6 +124,12 @@ Burst your block takes at least 8 seconds to come back, and it starts every roun
 for each wall. The Hexer heals at most 20% of the damage it deals. Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
 Guardian Angel, Thornback and Berserker were toned down.
 
+**Test range.** 🎯 Test range on the menu drops you in a practice arena with your skill-tree build and
+dummies that never move or shoot. They have 300 HP (changeable on the tuning page) and take everything a
+player would: damage, knockback, poison, slow and stun. A meter over each one shows the damage it took and
+the damage per second, and they come back a moment after a K.O. ➕ Spawn dummy (or the F key) adds
+another one, and the side panel can give you any card to try.
+
 **Tuning page.** The ⚙️ Tuning button on the menu (or `scrappers/tune.html`) lets you change every
 number in the game without touching the code: base player stats, match rules, card odds, trap damage,
 and each class, skill, subclass power and card. Changes are saved in your browser right away. They
