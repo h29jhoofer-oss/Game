@@ -83,7 +83,7 @@ const CARDS = [
   { id: 'boom', name: 'Big Boom', icon: '💣', rar: 2, desc: 'Bullets explode on impact.', good: ['Explosions!', '+20% damage'], bad: ['+0.5s reload', '-20% fire rate'], fx: s => { s.explode += 85; s.dmg *= 1.2; s.reload += 0.5; s.rate *= 1.2; } },
   { id: 'mirror', name: 'Mirror', icon: '🪞', rar: 2, desc: 'Blocked bullets fly back at the shooter.', good: ['Block reflects'], bad: ['+0.5s block cooldown'], fx: s => { s.reflect = 1; s.blockCd += 0.5; } },
   { id: 'phoenix', name: 'Phoenix', icon: '🔥', rar: 2, desc: 'Rise from the ashes once per round.', good: ['Revive once at 50% HP'], bad: ['-30% HP'], fx: s => { s.revives += 1; s.maxhp *= 0.7; } },
-  { id: 'phantom', name: 'Phantom', icon: '👻', rar: 2, desc: 'Bullets pass through walls.', good: ['Shoot through walls'], bad: ['-20% damage'], fx: s => { s.ghost = 1; s.dmg *= 0.8; } },
+  { id: 'phantom', name: 'Phantom', icon: '👻', rar: 2, desc: 'Bullets pass through walls.', good: ['Shoot through walls'], bad: ['-20% damage', 'Each wall halves damage'], fx: s => { s.ghost = 1; s.dmg *= 0.8; } },
   { id: 'splitter', name: 'Splitter', icon: '✨', rar: 2, desc: 'Bullets shatter into three on walls.', good: ['Split into 3 on impact'], bad: ['-10% damage'], fx: s => { s.split += 3; s.dmg *= 0.9; } },
   { id: 'overclock', name: 'Overclock', icon: '🌪️', rar: 2, desc: 'Become a bullet hose.', good: ['+5 ammo', '+150% fire rate'], bad: ['-55% damage', 'Wild spread'], fx: s => { s.ammo += 5; s.rate *= 0.4; s.dmg *= 0.45; s.spread += 0.12; } },
   { id: 'titan', name: 'Titan', icon: '🗿', rar: 2, desc: 'Absolute unit.', good: ['+150% HP', '+20% damage'], bad: ['+60% size', '-25% speed'], fx: s => { s.maxhp *= 2.5; s.dmg *= 1.2; s.size *= 1.6; s.speed *= 0.75; } },

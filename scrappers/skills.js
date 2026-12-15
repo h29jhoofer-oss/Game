@@ -4,7 +4,7 @@
 // (up to x5). Max out your subclass and you can take a second one (MAX_SUBS). A build is { c: class id, s: subclass
 // id or '', x: [extra subclass ids], n: { skill id: rank } } and is sent
 // with your profile, so in online matches everyone computes the same stats for you.
-const SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5, MAX_SUBS = 2;
+const SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5, MAX_SUBS = 2, ARC_HOMING_MAX = 0.35;
 
 // fx(s, r): change stats s for rank r. desc is per rank.
 const CLASSES = [
@@ -158,12 +158,12 @@ const CLASSES = [
   },
   {
     id: 'arc', name: 'Arcanist', icon: '✨', color: '#4fe0c0', tag: 'Bullets with a mind of their own.',
-    pros: ['+1 bullet bounce', 'Bullets curve toward enemies'], cons: ['-30% HP', '-12% damage', '+0.2s reload'],
-    base: s => { s.bounces += 1; s.homing += 0.25; s.dmg *= 0.88; s.reload += 0.2; s.maxhp *= 0.7; },
+    pros: ['+1 bullet bounce', 'Bullets curve slightly toward enemies'], cons: ['-30% HP', '-12% damage', '+0.2s reload'],
+    base: s => { s.bounces += 1; s.homing += 0.15; s.dmg *= 0.88; s.reload += 0.2; s.maxhp *= 0.7; },
     nodes: [
       { id: 'a_focus', name: 'Focus', icon: '🔆', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
       { id: 'a_flow', name: 'Arcane Flow', icon: '💧', max: 3, desc: '-8% reload time', fx: (s, r) => { s.reload *= 1 - 0.08 * r; } },
-      { id: 'a_seek', name: 'Seeking', icon: '🧭', max: 3, desc: 'Bullets curve harder', fx: (s, r) => { s.homing += 0.2 * r; } },
+      { id: 'a_seek', name: 'Seeking', icon: '🧭', max: 3, desc: 'Bullets curve a little harder', fx: (s, r) => { s.homing += 0.05 * r; } },
       { id: 'a_rebound', name: 'Rebound', icon: '🏀', max: 2, desc: '+1 bullet bounce', fx: (s, r) => { s.bounces += r; } },
     ],
     subs: [
@@ -178,11 +178,11 @@ const CLASSES = [
       },
       {
         id: 'hex', name: 'Hexer', icon: '🔮', tag: 'Curses that follow you home.',
-        sig: { name: 'Curse', desc: 'Hits slow by 30% and heal you 15% of damage', fx: s => { s.slow = Math.min(0.7, s.slow + 0.3); s.lifesteal += 0.15; } },
+        sig: { name: 'Curse', desc: 'Hits slow by 30% and heal you 8% of damage', fx: s => { s.slow = Math.min(0.7, s.slow + 0.3); s.lifesteal += 0.08; } },
         nodes: [
           { id: 'hx_splinter', name: 'Splinter', icon: '✨', max: 2, desc: 'Bullets split into +1 on walls', fx: (s, r) => { s.split += r; } },
-          { id: 'hx_haunt', name: 'Haunting', icon: '👁️', max: 3, desc: 'Bullets curve much harder', fx: (s, r) => { s.homing += 0.3 * r; } },
-          { id: 'hx_drain', name: 'Drain', icon: '🩸', max: 3, desc: 'Heal 8% more of your damage', fx: (s, r) => { s.lifesteal += 0.08 * r; } },
+          { id: 'hx_haunt', name: 'Haunting', icon: '👁️', max: 3, desc: 'Bullets curve a tiny bit harder', fx: (s, r) => { s.homing += 0.02 * r; } },
+          { id: 'hx_drain', name: 'Drain', icon: '🩸', max: 3, desc: 'Heal 4% more of your damage', fx: (s, r) => { s.lifesteal += 0.04 * r; } },
         ],
       },
       {
@@ -505,9 +505,9 @@ const MORE_SUBS = {
         { id: 'py_ember', name: 'Ember Skin', icon: '🧯', max: 2, desc: 'Anyone who shoots you takes 5 damage', fx: (s, r) => { s.thorns += 5 * r; } },
       ] },
     { id: 'void', name: 'Voidcaller', icon: '🌑', tag: 'Stare back.', look: { k: 'aura', c: '#6c48c9' },
-      sig: { name: 'Event Horizon', desc: 'Bullets pass through walls; -10% damage', fx: s => { s.ghost = 1; s.dmg *= 0.9; } },
+      sig: { name: 'Event Horizon', desc: 'Bullets pass through walls (each wall halves their damage); -10% damage', fx: s => { s.ghost = 1; s.dmg *= 0.9; } },
       nodes: [
-        { id: 'vo_pull', name: 'Pull', icon: '🕳️', max: 3, desc: 'Bullets curve harder', fx: (s, r) => { s.homing += 0.15 * r; } },
+        { id: 'vo_pull', name: 'Pull', icon: '🕳️', max: 3, desc: 'Bullets curve a little harder', fx: (s, r) => { s.homing += 0.05 * r; } },
         { id: 'vo_null', name: 'Null', icon: '🌀', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
         { id: 'vo_phase', name: 'Phase', icon: '👁️', max: 3, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
       ] },
@@ -692,6 +692,7 @@ function applyBuild(s, b) {
   c.base(s);
   for (const node of c.nodes) if (b.n[node.id]) node.fx(s, b.n[node.id]);
   for (const sub of subsOf(b)) { sub.sig.fx(s); for (const node of sub.nodes) if (b.n[node.id]) node.fx(s, b.n[node.id]); }
+  if (c.id === 'arc') s.homing = Math.min(s.homing, ARC_HOMING_MAX); // well below one Seeker card (1); cards still stack on top
 }
 function buildLabel(b) {
   b = cleanBuild(b); if (!b) return '';
