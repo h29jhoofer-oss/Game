@@ -448,7 +448,7 @@ function beginRound(mi, n) {
   G.wipeColor = G.map.bg[1]; G.banner = null; G.ko = 0; G.countdownSaid = -1; G.timeScale = 1; G.slowT = 0; G.zoomT = 0;
   G.players.forEach((p, i) => {
     p.st = computeStats(p.cards, p.build); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
-    p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = p.st.blockBlast > 0 ? p.st.blockCd : 0; p.blockT = 0; // Shield Burst starts the round charging
+    p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = p.st.blockBlast > 0 || p.st.meleeKb > 0 ? p.st.blockCd : 0; p.blockT = 0; // Shield Burst starts the round charging
     p.poisonT = 0; p.slowT = 0; p.revives = p.st.revives; p.stunT = 0; p.bubble = p.st.bubble; p.stunFx = 0;
     p.lastHurtBy = -1; p.standOn = null; p.flyFuel = undefined; p.flying = false; p.hazT = 0; p.ramT = 0; p.droneCd = 0.6;
     const [sx, sy] = G.map.spawn[i] || G.map.spawn[i % 2];
@@ -815,6 +815,13 @@ function applyAoe(ev) {
     burst(ev.x, ev.y, 30, ['#ffd23f', '#ff6a2a'], 700, { type: 'fire', smin: 8, smax: 16, lmin: 0.3, lmax: 0.7, drag: 0.88 });
     if (ev.nv === 2) { flash(0.22, '#fff3c4'); shake(8); sfx('nova'); } else { flash(0.5, '#fff3c4'); shake(16); sfx('nova'); }
   }
+  if (ev.ml) { // melee blast: a swing-shaped flash tinted by its effect
+    const tint = ev.po ? '#8dff5a' : ev.sl ? '#bfefff' : ev.sn ? '#ffe14d' : '#ffb37a';
+    part({ x: ev.x, y: ev.y, type: 'flash', size: ev.r * 1.1, color: tint, life: 0.18, max: 0.18 });
+    for (let k = 0; k < 3; k++) ring(ev.x, ev.y, 10, ev.r * (0.7 + k * 0.15), [tint, '#ffffff', o ? o.color : '#fff'][k], 0.3 + k * 0.08, 9 - k * 2);
+    burst(ev.x, ev.y, 26, [tint, '#ffffff'], 1100, { type: ev.po ? 'smoke' : ev.sl ? 'shard' : 'spark', smin: 4, smax: 9, lmin: 0.2, lmax: 0.45 });
+    shake(9); sfx('slam');
+  }
   ring(ev.x, ev.y, 20, ev.r, o ? o.color : '#fff', 0.4, 10);
   ring(ev.x, ev.y, 10, ev.r * 0.7, '#ffffff', 0.3, 4);
   burst(ev.x, ev.y, 30, ['#ffffff', o ? o.color : '#fff'], 900, { type: 'spark', lmin: 0.15, lmax: 0.35 });
@@ -824,7 +831,7 @@ function applyAoe(ev) {
     const d = Math.hypot(p.x - ev.x, p.y - ev.y);
     if (d > ev.r + p.st.size || p.blockT > 0) continue;
     const a = Math.atan2(p.y - ev.y, p.x - ev.x);
-    hurtLocal(p, ev.d, ev.o, Math.cos(a) * ev.kb, Math.sin(a) * ev.kb - ev.kb * 0.5, {});
+    hurtLocal(p, ev.d, ev.o, Math.cos(a) * ev.kb, Math.sin(a) * ev.kb - ev.kb * 0.5, ev.ml ? { poison: ev.po || 0, slow: ev.sl || 0, stun: ev.sn || 0 } : {});
   }
 }
 
@@ -853,6 +860,10 @@ function doBlock(p) {
   }
   if (s.blockBlast && !s.nova) { // Guardian's Shield Burst: a mini supernova that barely hurts
     const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: TUNE.burstRadius, d: s.blockBlast, kb: TUNE.burstKnock, nv: 2 }; send(ev); applyAoe(ev);
+  }
+  if (s.meleeKb > 0) { // a subclass melee blast: hits everyone close, with that subclass's extra effect
+    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: s.meleeR, d: s.meleeDmg, kb: s.meleeKb, ml: 1, po: s.meleePoison, sl: s.meleeSlow, sn: s.meleeStun };
+    send(ev); applyAoe(ev);
   }
   if (s.shock) { const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: TUNE.shockRadius, d: TUNE.shockDmg * s.shock * s.power, kb: 950 }; send(ev); applyAoe(ev); }
 }
@@ -1036,6 +1047,7 @@ function botInput(p, dt) {
     if (B.decided.get(b.id) && p.blockCd <= 0) inp.block = true;
     else if (p.grounded && B.hopT <= 0 && Math.random() < L.block * 0.4) { inp.jumpPress = true; B.hopT = 0.5; }
   }
+  if (p.st.meleeKb > 0 && p.blockCd <= 0) { const e = enemyOf(p); if (e && Math.hypot(e.x - p.x, e.y - p.y) < p.st.meleeR * 0.8 && Math.random() < 0.5 + L.block) inp.block = true; }
   if (B.decided.size > 200) B.decided.clear();
   // hazards: hop over spikes ahead, back away from a flail that is swinging close
   for (const sp of G.spikes || []) {

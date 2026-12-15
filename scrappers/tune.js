@@ -53,6 +53,7 @@ const Tune = (() => {
     ['Blocks', 'burstMinCd', 'Shield Burst: shortest block cooldown (seconds)', 0, 60, 0.5],
     ['Blocks', 'burstRadius', 'Shield Burst: blast size', 0, 1000, 10],
     ['Blocks', 'burstKnock', 'Shield Burst: knockback', 0, 5000, 50],
+    ['Blocks', 'meleeMinCd', 'Melee block blasts (every class): shortest block cooldown (seconds)', 0, 60, 0.5],
     ['Blocks', 'novaDmg', 'Supernova card: damage', 0, 500, 1],
     ['Blocks', 'novaRadius', 'Supernova card: blast size', 0, 1000, 10],
     ['Blocks', 'novaHeal', 'Supernova card: healing', 0, 500, 1],
@@ -84,7 +85,7 @@ const Tune = (() => {
     pierce: 'Players a bullet pierces', wave: 'Snaking bullets', accel: 'Bullets speed up', grow: 'Bullets grow', execute: 'Execute bonus',
     stun: 'Stun on hit (s)', thorns: 'Thorns damage', killHeal: 'Heal per knockout', adren: 'Speed when hurt', dash: 'Block dash speed',
     bubble: 'Bubble shields', airDmg: 'Damage bonus in the air', firstDmg: 'First-shot bonus', lastDmg: 'Last-bullet bonus',
-    bounceDmg: 'Damage bonus per bounce', recoil: 'Recoil', blockBlast: 'Block blast damage', power: 'Damage multiplier (all damage dealt)',
+    bounceDmg: 'Damage bonus per bounce', recoil: 'Recoil', blockBlast: 'Block blast damage', meleeDmg: 'Melee blast damage', meleeR: 'Melee blast size', meleeKb: 'Melee blast knockback', meleePoison: 'Melee blast poison (damage per second)', meleeSlow: 'Melee blast slow', meleeStun: 'Melee blast stun (seconds)', power: 'Damage multiplier (all damage dealt)',
   };
 
   const finite = v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e7;
