@@ -116,9 +116,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check('choosing a subclass costs two points and changes stats', await until(sk, `UI.prof().sp===2 && UI.prof().build.s==='bers' && computeStats([], UI.prof().build).lifesteal > 0 && computeStats([], UI.prof().build).maxhp > BASE_STATS.maxhp`)
     && await sk.evaluate(`document.querySelectorAll('.sk-sub.chosen .sk-node.can').length===3 && document.querySelectorAll('.sk-sub.other').length===7`));
   await sk.evaluate(`document.querySelector('.sk-node.can[data-node="be_rage"]')?.click()`);
+  check('the Bruiser is slower and hits 25% softer', await sk.evaluate(`(()=>{ const b = computeStats([], { c: 'bru', s: '', n: {} }), z = computeStats([]);
+    return Math.abs(b.speed - z.speed * 0.76) < 0.01 && Math.abs(b.dmg - z.dmg * 0.75) < 0.01 && computeStats([], { c: 'bru', s: 'brawl', n: {} }).ram === 15 && computeStats([], { c: 'gun', s: '', n: {} }).power === 1; })()`));
   check("Guardian's Shield Burst blasts nearby enemies", await sk.evaluate(`(()=>{
     const st = computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1 } }), st0 = computeStats([], { c: 'bru', s: 'guard', n: {} });
-    return st.blockBlast === 20 && st.blockCd >= 5 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1, gu_quick: 3 } }).blockCd >= 5 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 40 && 40 < 50; })()`));
+    return st.blockBlast === 15 && st.blockCd >= 5 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1, gu_quick: 3 } }).blockCd >= 5 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 30 && 40 < 50; })()`));
   check('a maxed subclass lets you add one more (two at most)', await sk.evaluate(`(()=>{
     const cls = { b_skin: 3, b_hide: 1 }, one = { c: 'bru', s: 'bers', x: [], n: { ...cls, be_rage: 3, be_frenzy: 3 } };
     const maxed = { ...one, n: { ...one.n, be_reck: 3 } }, two = cleanBuild({ ...maxed, x: ['thorn', 'nope', 'bers'] });

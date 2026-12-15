@@ -108,7 +108,7 @@ Sharpshooter's monocle scope, the Phantom's hood and ghostly tail, or the Hexer'
 | Class | Strengths | Weaknesses | Subclasses |
 |---|---|---|---|
 | 🎯 Gunslinger | fire rate, bullet speed | less HP | 🔭 Sharpshooter (critical hits) · 🤠 Desperado (extra bullet per shot) · ⭐ Bounty Hunter (execute) · 🃏 Trick Shot (bank shots) · 🤺 Duelist (strong first shot, longer blocks) · 🏴 Outlaw (poison) · 🔫 Gatling (more ammo and fire rate) · 🏹 Ranger (fast, flat shots) |
-| 🛡️ Bruiser | +30% HP, armor | slower, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) · 🥊 Brawler (dash and ram) · 🌵 Thornback (thorns) · 🗿 Titan (huge HP) · ⚔️ Viking (heal on knockouts) · 🤼 Wrestler (body slams) · 🚩 Warlord (regen, healing blocks) |
+| 🛡️ Bruiser | +30% HP, armor | much slower (−24%), deals 25% less damage, bigger target | 🏰 Guardian (stronger blocks, reflect) · 🪓 Berserker (lifesteal, rage) · 🥊 Brawler (dash and ram) · 🌵 Thornback (thorns) · 🗿 Titan (huge HP) · ⚔️ Viking (heal on knockouts) · 🤼 Wrestler (body slams) · 🚩 Warlord (regen, healing blocks) |
 | 🌀 Trickster | speed, extra air jump | −20% HP | 👻 Phantom (blink, dodge) · 🧪 Saboteur (poison, slow) · 🤸 Acrobat (air damage, rocket jumps) · 🎲 Gambler (crits and dodges) · 🎩 Illusionist (dodge, blink) · 🤡 Jester (snaking, bouncing shots) · 🦝 Thief (lifesteal, knockout heals) · 🪆 Puppeteer (homing, slow) |
 | ✨ Arcanist | bounces, homing | less damage, slower reload | ⛈️ Stormcaller (explosions, shockwave) · 🔮 Hexer (curse, splitting shots) · ❄️ Cryomancer (slow and stun) · ⏳ Chronomancer (accelerating bullets, quick blocks) · 🔥 Pyromancer (burning shots) · 🌑 Voidcaller (shots through walls) · 🪨 Runesmith (bubble shield) · 🌠 Starcaller (growing, piercing shots) |
 | 🔧 Engineer | more ammo, faster reload | less damage, slower | 🤖 Mechanic (helper drone) · 🛠️ Gunsmith (burst fire) · 🔌 Tesla (shock blocks, stuns) · 🧱 Fortifier (bubble shields) · 🔦 Laser Tech (fast, piercing shots) · 🧲 Magneteer (homing, push-away blocks) · 🔩 Scrapper (blocks reload, knockout heals) · ⚗️ Chemist (poison clouds) |
@@ -117,7 +117,7 @@ Sharpshooter's monocle scope, the Phantom's hood and ghostly tail, or the Hexer'
 | 💣 Grenadier | explosive bullets, damage, knockback | slower fire, bullets drop | 💥 Bombardier (huge blasts) · 🎇 Cluster (shrapnel) · 🚀 Rocketeer (rockets, launch) · 🏗️ Demolisher (knockback, stuns) · 🎯 Mortar (high arcing shells) · ⛏️ Sapper (slow and stun) · 🔥 Firebug (burning shots) · ⛓️ Chain Reaction (bouncing shells) |
 
 The Guardian's **Shield Burst** skill turns every block into a mini supernova: 20 damage, or 40 at
-two ranks (the Supernova card does 50). It's strong, so with Shield Burst your block can't come back
+two ranks, before the Bruiser's −25% damage (so 15 or 30; the Supernova card does 50). It's strong, so with Shield Burst your block can't come back
 faster than every 5 seconds.
 
 **Balance.** Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,

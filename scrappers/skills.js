@@ -59,8 +59,8 @@ const CLASSES = [
   },
   {
     id: 'bru', name: 'Bruiser', icon: '🛡️', color: '#ff8a3d', tag: 'Big, tough, and hard to move.',
-    pros: ['+30% HP', 'Take 10% less damage'], cons: ['-12% move speed', 'Bigger target'],
-    base: s => { s.maxhp *= 1.3; s.armor += 0.1; s.speed *= 0.88; s.size *= 1.12; },
+    pros: ['+30% HP', 'Take 10% less damage'], cons: ['-24% move speed', '-25% damage dealt', 'Bigger target'],
+    base: s => { s.maxhp *= 1.3; s.armor += 0.1; s.speed *= 0.76; s.size *= 1.12; s.power *= 0.75; },
     nodes: [
       { id: 'b_skin', name: 'Thick Skin', icon: '🧱', max: 3, desc: '+8% HP', fx: (s, r) => { s.maxhp *= 1 + 0.08 * r; } },
       { id: 'b_hide', name: 'Iron Hide', icon: '⛓️', max: 3, desc: 'Take 4% less damage', fx: (s, r) => { s.armor += 0.04 * r; } },
@@ -75,7 +75,7 @@ const CLASSES = [
           { id: 'gu_quick', name: 'Quick Guard', icon: '⏱️', max: 3, desc: '-0.3s block cooldown', fx: (s, r) => { s.blockCd -= 0.3 * r; } },
           { id: 'gu_mend', name: 'Mending', icon: '🩹', max: 3, desc: 'Blocking heals 8 more HP', fx: (s, r) => { s.blockHeal += 8 * r; } },
           { id: 'gu_mirror', name: 'Mirror Guard', icon: '🪞', max: 1, desc: 'Blocked bullets fly back', fx: s => { s.reflect = 1; } },
-          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a mini supernova: 20 damage (block cooldown 5s+)', fx: (s, r) => { s.blockBlast += 20 * r; s.blockCd += 1.5 * r; } },
+          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a mini supernova: 15 damage (block cooldown 5s+)', fx: (s, r) => { s.blockBlast += 20 * r; s.blockCd += 1.5 * r; } },
         ],
       },
       {
@@ -89,18 +89,18 @@ const CLASSES = [
       },
       {
         id: 'brawl', name: 'Brawler', icon: '🥊', tag: 'Why shoot when you can shove?',
-        sig: { name: 'Shoulder Charge', desc: 'Blocking dashes you forward; ramming deals 20 damage', fx: s => { s.dash = Math.max(s.dash, 850); s.ram += 20; } },
+        sig: { name: 'Shoulder Charge', desc: 'Blocking dashes you forward; ramming deals 15 damage', fx: s => { s.dash = Math.max(s.dash, 850); s.ram += 20; } },
         nodes: [
-          { id: 'br_mom', name: 'Momentum', icon: '🚂', max: 3, desc: '+8 ramming damage', fx: (s, r) => { s.ram += 8 * r; } },
+          { id: 'br_mom', name: 'Momentum', icon: '🚂', max: 3, desc: '+6 ramming damage', fx: (s, r) => { s.ram += 8 * r; } },
           { id: 'br_jab', name: 'Jab', icon: '👊', max: 3, desc: '+20% knockback, +4% damage', fx: (s, r) => { s.knock *= 1 + 0.2 * r; s.dmg *= 1 + 0.04 * r; } },
           { id: 'br_daze', name: 'Daze', icon: '💫', max: 2, desc: 'Hits stun for 0.15s', fx: (s, r) => { s.stun += 0.15 * r; } },
         ],
       },
       {
         id: 'thorn', name: 'Thornback', icon: '🌵', tag: 'Hug me. I dare you.',
-        sig: { name: 'Thorns', desc: 'Anyone who shoots you takes 12 damage', fx: s => { s.thorns += 12; } },
+        sig: { name: 'Thorns', desc: 'Anyone who shoots you takes 9 damage', fx: s => { s.thorns += 12; } },
         nodes: [
-          { id: 'th_barb', name: 'Barbs', icon: '🦔', max: 3, desc: '+4 thorns damage', fx: (s, r) => { s.thorns += 4 * r; } },
+          { id: 'th_barb', name: 'Barbs', icon: '🦔', max: 3, desc: '+3 thorns damage', fx: (s, r) => { s.thorns += 4 * r; } },
           { id: 'th_bark', name: 'Bark Skin', icon: '🪵', max: 3, desc: 'Take 4% less damage', fx: (s, r) => { s.armor += 0.04 * r; } },
           { id: 'th_root', name: 'Deep Roots', icon: '🌱', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
         ],
@@ -441,7 +441,7 @@ const MORE_SUBS = {
       sig: { name: 'Colossus', desc: '+30% HP; bigger and 8% slower', fx: s => { s.maxhp *= 1.3; s.size *= 1.15; s.speed *= 0.92; } },
       nodes: [
         { id: 'ti_bulk', name: 'Bulk', icon: '🍖', max: 3, desc: '+6% HP', fx: (s, r) => { s.maxhp *= 1 + 0.06 * r; } },
-        { id: 'ti_stomp', name: 'Stomp', icon: '🦶', max: 3, desc: 'Ramming deals 8 damage', fx: (s, r) => { s.ram += 8 * r; } },
+        { id: 'ti_stomp', name: 'Stomp', icon: '🦶', max: 3, desc: 'Ramming deals 6 damage', fx: (s, r) => { s.ram += 8 * r; } },
         { id: 'ti_stone', name: 'Stoneskin', icon: '🪨', max: 3, desc: 'Take 3% less damage', fx: (s, r) => { s.armor += 0.03 * r; } },
       ] },
     { id: 'vik', name: 'Viking', icon: '⚔️', tag: 'Glory in battle.', look: { k: 'horns', c: '#f3ead8' },
@@ -452,7 +452,7 @@ const MORE_SUBS = {
         { id: 'vk_shield', name: 'Round Shield', icon: '🛡️', max: 2, desc: '-0.3s block cooldown', fx: (s, r) => { s.blockCd -= 0.3 * r; } },
       ] },
     { id: 'wrest', name: 'Wrestler', icon: '🤼', tag: 'Grab, slam, repeat.', look: { k: 'mohawk', c: '#ffd23f' },
-      sig: { name: 'Body Slam', desc: 'Ramming deals 18 damage; +30% knockback', fx: s => { s.ram += 18; s.knock *= 1.3; } },
+      sig: { name: 'Body Slam', desc: 'Ramming deals 13 damage; +30% knockback', fx: s => { s.ram += 18; s.knock *= 1.3; } },
       nodes: [
         { id: 'wr_grip', name: 'Iron Grip', icon: '✊', max: 3, desc: '+15% knockback', fx: (s, r) => { s.knock *= 1 + 0.15 * r; } },
         { id: 'wr_suplex', name: 'Suplex', icon: '🤸', max: 2, desc: 'Hits stun for 0.1s', fx: (s, r) => { s.stun += 0.1 * r; } },
