@@ -592,7 +592,7 @@ const UI = (() => {
       row('Shots/s', 1 / s0.rate, 1 / s1.rate, f1), row('Ammo', s0.ammo, s1.ammo, i), row('Reload', s0.reload, s1.reload, v => v.toFixed(2) + 's', false),
       row('Bullet speed', s0.bspeed, s1.bspeed, i), row('Block cooldown', s0.blockCd, s1.blockCd, v => v.toFixed(1) + 's', false),
     ];
-    const extra = [['Armor', 'armor', pct], ['Dodge', 'dodge', pct], ['Crit', 'crit', pct], ['Lifesteal', 'lifesteal', pct], ['Bounces', 'bounces', i], ['Explosions', 'explode', i], ['Air jumps', 'airJumps', i], ['Regen/s', 'regen', i], ['Splits', 'split', i], ['Block blast', 'blockBlast', i], ['Thorns', 'thorns', i], ['Bubbles', 'bubble', i], ['Revives', 'revives', i], ['KO heal', 'killHeal', i], ['Execute', 'execute', pct], ['Air damage', 'airDmg', pct], ['Stun', 'stun', v => v.toFixed(2) + 's'], ['Ramming', 'ram', i], ['Pierce', 'pierce', i]];
+    const extra = [['Armor', 'armor', pct], ['Dodge', 'dodge', pct], ['Crit', 'crit', pct], ['Lifesteal', 'lifesteal', pct], ['Bounces', 'bounces', i], ['Explosions', 'explode', i], ['Air jumps', 'airJumps', i], ['Regen/s', 'regen', i], ['Splits', 'split', i], ['Block blast', 'blockBlast', i], ['Block push', 'blockKb', v => '+' + Math.round(v)], ['Thorns', 'thorns', i], ['Bubbles', 'bubble', i], ['Revives', 'revives', i], ['KO heal', 'killHeal', i], ['Execute', 'execute', pct], ['Air damage', 'airDmg', pct], ['Stun', 'stun', v => v.toFixed(2) + 's'], ['Ramming', 'ram', i], ['Pierce', 'pierce', i]];
     for (const [l, k, fmt] of extra) if (s1[k] !== s0[k]) parts.push(row(l, s0[k], s1[k], fmt));
     if (s1.homing > s0.homing) parts.push('<span class="up">Homing ▲</span>');
     if (s1.poison > s0.poison) parts.push(`<span class="up">Poison ${pct(s1.poison)} ▲</span>`);

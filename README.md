@@ -116,8 +116,9 @@ Sharpshooter's monocle scope, the Phantom's hood and ghostly tail, or the Hexer'
 | 🥷 Ninja | speed, dash block, smaller | −25% HP | 🌑 Shadow (dodge) · ✴️ Shuriken (spread of curving shots) · ⚔️ Ronin (crits, execute) · 🍃 Wind Walker (air combat) · 🗡️ Assassin (execute, poison) · 🧘 Monk (regen, long blocks) · 👹 Oni (rage, HP) · 💨 Smoke Bomb (blink, slow) |
 | 💣 Grenadier | explosive bullets, damage, knockback | slower fire, bullets drop | 💥 Bombardier (huge blasts) · 🎇 Cluster (shrapnel) · 🚀 Rocketeer (rockets, launch) · 🏗️ Demolisher (knockback, stuns) · 🎯 Mortar (high arcing shells) · ⛏️ Sapper (slow and stun) · 🔥 Firebug (burning shots) · ⛓️ Chain Reaction (bouncing shells) |
 
-The Guardian's **Shield Burst** skill turns every block into a mini supernova: 20 damage, or 40 at
-two ranks, before the Bruiser's −25% damage (so 15 or 30; the Supernova card does 50). It's strong, so with Shield Burst your block can't come back
+The Guardian's **Shield Burst** skill turns every block into a mini supernova that barely scratches
+(3 damage, 6 at two ranks) but hurls everyone nearby away, much harder than the Supernova card does.
+Great for knocking people into traps or off the edge. With Shield Burst your block can't come back
 faster than every 5 seconds.
 
 **Balance.** Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
