@@ -2,7 +2,7 @@
 // SCRAPPERS — core engine: physics, combat, effects, rendering, round flow and the bot.
 // Network model: each browser simulates its own player and decides whether a bullet hit it
 // ("favor the victim"), then tells the other side. The host runs the round flow and card deals.
-const W = 1280, H = 720, STEP = 1 / 120, GRAV = 2300, WIN_ROUNDS = 10;
+const W = 1280, H = 720, STEP = 1 / 120, GRAV = 2300;
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = n => Math.floor(Math.random() * n);
@@ -291,7 +291,7 @@ function teamsFrom(profiles) {
 }
 function hostStartMatch(profiles) {
   G.tasks = []; G.pings = {};
-  dispatch({ t: 'match', p: profiles || activePlayers().map(profileOf) });
+  dispatch({ t: 'match', p: profiles || activePlayers().map(profileOf), tu: G.mode === 'online' ? Tune.netValues() : undefined });
   later(0.05, hostStartRound);
 }
 function hostStartRound() {
@@ -309,7 +309,7 @@ function checkRoundEnd() {
     dispatch(G.teams && w >= 0 ? { t: 'score', w, tw: teamOf(w) } : { t: 'score', w });
     later(1.7, () => {
       if (G.phase !== 'roundEnd') return;
-      if (w >= 0 && G.scores[w] >= WIN_ROUNDS) {
+      if (w >= 0 && G.scores[w] >= TUNE.winRounds) {
         if (G.mode === 'attract') { G.players.forEach(p => { p.cards = []; }); G.scores = G.scores.map(() => 0); hostStartRound(); return; }
         dispatch({ t: 'over', w });
       } else if (w < 0) hostStartRound();
@@ -367,6 +367,7 @@ function botPick(who, cards) {
 function handleFlow(m) {
   switch (m.t) {
     case 'match': {
+      if (G.mode === 'online' && !isHost()) Tune.useHost(m.tu); // everyone plays with the host's numbers
       G.players = m.p.map((pr, i) => {
         const ctrl = pr.owner === 'b' ? (isHost() ? 'bot' : 'remote') : (pr.owner === G.myId ? 'human' : 'remote');
         const p = makePlayer(i, pr, ctrl); p.owner = pr.owner; if (pr.bl !== undefined && pr.bl !== null) p.botLevel = pr.bl;
@@ -626,7 +627,7 @@ function updateBullets(dt) {
       if (e && b.age > 0.08) {
         const sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx), want = Math.atan2(e.y - b.y, e.x - b.x);
         let d = want - cur; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
-        const na = cur + clamp(d, -4.5 * b.hm * dt, 4.5 * b.hm * dt);
+        const na = cur + clamp(d, -TUNE.homingTurn * b.hm * dt, TUNE.homingTurn * b.hm * dt);
         b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
       }
     } else b.vy += b.gv * dt;
@@ -655,7 +656,7 @@ function updateBullets(dt) {
         if (b.dead) break;
       } else { // ghost bullets lose half their damage each time they go through a wall
         const inW = solids().some(rc => circleRect(b.x, b.y, b.r, rc));
-        if (inW && !b.inW) { b.d *= 0.5; burst(b.x, b.y, 6, ['#b9a8ff', '#ffffff'], 160, { type: 'spark', lmin: 0.1, lmax: 0.25 }); }
+        if (inW && !b.inW) { b.d *= TUNE.ghostWall; burst(b.x, b.y, 6, ['#b9a8ff', '#ffffff'], 160, { type: 'spark', lmin: 0.1, lmax: 0.25 }); }
         b.inW = inW;
       }
       for (const p of G.players) {
@@ -838,13 +839,13 @@ function doBlock(p) {
     blinkFx(ox, oy, p.x, p.y, p.color); sfx('blink');
   }
   if (s.nova) {
-    p.hp = Math.min(s.maxhp, p.hp + 25);
-    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 320, d: 50 * s.nova * s.power, kb: 1450, nv: 1 }; send(ev); applyAoe(ev);
+    p.hp = Math.min(s.maxhp, p.hp + TUNE.novaHeal);
+    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: TUNE.novaRadius, d: TUNE.novaDmg * s.nova * s.power, kb: 1450, nv: 1 }; send(ev); applyAoe(ev);
   }
   if (s.blockBlast && !s.nova) { // Guardian's Shield Burst: a mini supernova that barely hurts
-    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 250, d: s.blockBlast, kb: 1150, nv: 2 }; send(ev); applyAoe(ev);
+    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: TUNE.burstRadius, d: s.blockBlast, kb: TUNE.burstKnock, nv: 2 }; send(ev); applyAoe(ev);
   }
-  if (s.shock) { const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 170, d: 30 * s.shock * s.power, kb: 950 }; send(ev); applyAoe(ev); }
+  if (s.shock) { const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: TUNE.shockRadius, d: TUNE.shockDmg * s.shock * s.power, kb: 950 }; send(ev); applyAoe(ev); }
 }
 function blinkFx(ox, oy, x, y, color) {
   for (let k = 0; k <= 8; k++) part({ x: lerp(ox, x, k / 8), y: lerp(oy, y, k / 8), type: 'ghost', size: 16, color, life: 0.15 + k * 0.03, max: 0.4 });
@@ -1987,8 +1988,8 @@ function drawHUD(dt) {
       ctx.globalAlpha = p.gone ? 0.3 : 1;
       ctx.textAlign = 'center';
       outlined(p.name + (isBirdDog(p) ? ' 🌟' : '') + ((G.mode !== 'bot' || G.teams) && i === G.me && p.ctrl === 'human' ? ' (you)' : ''), x0, 36, N > 2 ? 19 : 22, p.color);
-      // 10 round wins to take the match: five diamonds, and each win fills half of one
-      const DIA = WIN_ROUNDS / 2, R = 11;
+      // round wins to take the match (10 unless tuned): each win fills half a diamond
+      const DIA = Math.ceil(TUNE.winRounds / 2), R = 11;
       for (let k = 0; k < DIA; k++) {
         const cx = x0 + (k - (DIA - 1) / 2) * 30, cy = 66;
         const halves = [2 * k < G.scores[i], 2 * k + 1 < G.scores[i]];

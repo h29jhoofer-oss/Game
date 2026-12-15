@@ -44,6 +44,7 @@ const UI = (() => {
     clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms);
   }
   function show(name) {
+    if (name === 'menu' || name === 'lobby') Tune.useLocal(); // back to your own numbers (online guests borrow the host's)
     screen = name;
     ['menu', 'lobby', 'results', 'skills'].forEach(s => $(s).classList.toggle('hidden', s !== name));
     $('ingame').classList.toggle('hidden', name !== 'game' && name !== 'results');
@@ -110,6 +111,8 @@ const UI = (() => {
     addEventListener('pointerdown', () => SFX.init(), { once: true });
   }
   function refreshProfile() {
+    $('winN').textContent = TUNE.winRounds + ' round' + (TUNE.winRounds === 1 ? '' : 's');
+    const tn = Tune.changed(Tune.load()); $('tuneN').textContent = tn + ' changed'; $('tuneN').classList.toggle('hidden', !tn);
     $('lvl').textContent = 'LV ' + prof.lvl;
     $('xpfill').style.width = (100 * prof.xp / xpNeed(prof.lvl)) + '%';
     $('swatches').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === prof.color));

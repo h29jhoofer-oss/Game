@@ -1,5 +1,13 @@
 // Every card changes your stats, usually with a trade-off. The loser of each round picks one of five.
 // rar: 0 common, 1 uncommon, 2 rare, 3 legendary (no downsides, very rare). good:[...] green lines, bad:[...] red lines.
+// Game rules and trap numbers that are not part of any card or skill. tune.html can change them
+// (see tune.js); online, everyone in a room plays with the host's numbers.
+const TUNE = {
+  winRounds: 10, maxSubs: 2, subUnlock: 4, subCost: 2, streakCap: 5, arcHomingMax: 0.35,
+  homingTurn: 4.5, ghostWall: 0.5,
+  burstMinCd: 8, burstRadius: 250, burstKnock: 1150, novaDmg: 50, novaRadius: 320, novaHeal: 25, shockDmg: 30, shockRadius: 170,
+  spikeDmg: 22, flailDmg: 26, sawDmg: 24, laserDmg: 20, crusherDmg: 34, jetDmg: 18, lavaDmg: 30, lavaBounce: 1250, trapCooldown: 0.55,
+};
 const BASE_STATS = {
   maxhp: 100, speed: 430, jump: 1000, airJumps: 0, size: 20, pgrav: 1,
   dmg: 28, bspeed: 1150, bsize: 5, bgrav: 420, ammo: 3, reload: 1.5, rate: 0.26,
@@ -137,7 +145,7 @@ function computeStats(cardIds, build) {
   s.armor = Math.min(0.6, s.armor); s.dodge = Math.min(0.35, s.dodge); s.crit = Math.min(0.6, s.crit);
   s.blockCd = Math.max(0.6, s.blockCd);
   if (s.power !== 1) { s.dmg *= s.power; s.ram *= s.power; s.thorns *= s.power; s.blockBlast *= s.power; }
-  if (s.blockBlast > 0) s.blockCd = Math.max(8, s.blockCd); // Shield Burst recharges slowly (and starts each round charging)
+  if (s.blockBlast > 0) s.blockCd = Math.max(TUNE.burstMinCd, s.blockCd); // Shield Burst recharges slowly (and starts each round charging)
   s.pierce = Math.min(5, s.pierce); s.bubble = Math.min(5, s.bubble); s.stun = Math.min(0.8, s.stun);
   s.wave = Math.min(2.5, s.wave); s.accel = Math.min(3, s.accel); s.grow = Math.min(40, s.grow); s.recoil = Math.min(9, s.recoil);
   return s;

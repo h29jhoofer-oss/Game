@@ -124,6 +124,13 @@ Burst your block takes at least 8 seconds to come back, and it starts every roun
 for each wall. The Hexer heals at most 20% of the damage it deals. Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
 Guardian Angel, Thornback and Berserker were toned down.
 
+**Tuning page.** The ⚙️ Tuning button on the menu (or `scrappers/tune.html`) lets you change every
+number in the game without touching the code: base player stats, match rules, card odds, trap damage,
+and each class, skill, subclass power and card. Changes are saved in your browser right away. They
+apply to your practice games and to online rooms you host (everyone in your room plays with your
+numbers; in someone else's room you play with theirs). Card and skill text can be edited too, but it
+only changes what you see. 📋 Copy code / 📥 Paste code move a whole setup between browsers.
+
 Online play uses WebRTC through [PeerJS](https://peerjs.com) (MIT, bundled in `scrappers/`) and its
 free public matchmaking server. Some school or office networks block that. When the direct link
 can't be made, the game switches by itself to a backup relay: messages go through free public MQTT

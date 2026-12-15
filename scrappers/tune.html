@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCRAPPERS — Tuning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root { --ink:#140f24; --paper:#fff7ea; --hot:#ff4f6a; --sun:#ffd23f; --mint:#4fe0c0; --line:rgba(255,255,255,.12); --font:'Lilita One','Arial Black',system-ui,sans-serif; --body:'Nunito',system-ui,sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(1200px 600px at 80% -10%, #2b1f55, transparent), #0e0a1c; color: var(--paper); font-family: var(--body); font-weight: 600; }
+a { color: var(--mint); }
+button, .b { font-family: var(--font); font-size: 16px; border: 0; border-radius: 12px; padding: 8px 14px 9px; cursor: pointer; color: var(--ink); background: var(--sun); box-shadow: 0 4px 0 #b8901a; text-decoration: none; display: inline-block; }
+button:active, .b:active { transform: translateY(3px); box-shadow: 0 1px 0 #b8901a; }
+button.g, .b.g { background: rgba(255,255,255,.1); color: var(--paper); box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+button.hot { background: var(--hot); color: #fff; box-shadow: 0 4px 0 #a8203a; }
+header { position: sticky; top: 0; z-index: 5; background: rgba(14,10,28,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1100px; margin: 0 auto; padding: 12px 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+h1 { font-family: var(--font); font-weight: 400; font-size: 34px; margin: 0 8px 0 0; letter-spacing: .5px; }
+h1 span { color: var(--sun); }
+#count { font-weight: 800; font-size: 13px; background: var(--sun); color: var(--ink); border-radius: 99px; padding: 3px 10px; }
+#count.none { background: rgba(255,255,255,.12); color: var(--paper); }
+#q { flex: 1; min-width: 180px; font: inherit; font-size: 16px; padding: 9px 14px; border-radius: 12px; border: 2px solid var(--line); background: rgba(0,0,0,.35); color: var(--paper); outline: none; }
+#q:focus { border-color: var(--mint); }
+.tabs { max-width: 1100px; margin: 0 auto; padding: 0 18px 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+.tab { background: rgba(255,255,255,.08); color: var(--paper); box-shadow: none; font-size: 17px; }
+.tab.on { background: var(--mint); color: var(--ink); }
+main { max-width: 1100px; margin: 0 auto; padding: 18px; }
+.note { background: rgba(79,224,192,.1); border: 2px solid rgba(79,224,192,.35); border-radius: 14px; padding: 12px 16px; font-size: 14px; line-height: 1.5; margin-bottom: 18px; }
+.note b { color: var(--mint); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 16px; }
+.chip { background: rgba(255,255,255,.08); color: var(--paper); box-shadow: none; font-size: 15px; padding: 6px 12px 7px; border: 2px solid transparent; }
+.chip.on { border-color: var(--cc, var(--sun)); background: color-mix(in srgb, var(--cc, var(--sun)) 25%, transparent); }
+h2 { font-family: var(--font); font-weight: 400; font-size: 26px; margin: 22px 0 10px; color: var(--cc, var(--paper)); }
+h3 { font-family: var(--font); font-weight: 400; font-size: 20px; margin: 18px 0 8px; display: flex; gap: 8px; align-items: center; }
+h3 small { font-family: var(--body); font-size: 13px; opacity: .7; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.it { background: rgba(255,255,255,.05); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.it.changed { border-color: var(--sun); background: rgba(255,210,63,.07); }
+.hd { display: flex; align-items: center; gap: 8px; }
+.hd .ic { font-size: 22px; }
+.hd b { font-family: var(--font); font-weight: 400; font-size: 17px; }
+.hd .kind { font-size: 11px; font-weight: 800; opacity: .6; text-transform: uppercase; letter-spacing: .5px; }
+.hd .rs { margin-left: auto; font-size: 12px; padding: 4px 9px 5px; }
+.desc { font-size: 13px; opacity: .75; margin: 4px 0 6px; }
+.fx { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; line-height: 2.1; background: rgba(0,0,0,.3); border-radius: 10px; padding: 4px 10px; }
+.fx .st { color: #9fd8ff; border-bottom: 1px dotted rgba(159,216,255,.5); cursor: help; }
+.fx .op { color: #ffb3c6; }
+input.n { width: 76px; font: inherit; font-weight: 800; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; color: var(--ink); background: #fff7ea; border: 2px solid transparent; border-radius: 7px; padding: 2px 6px; margin: 0 2px; }
+input.n.mod { background: var(--sun); border-color: #fff; }
+input.n:focus { outline: none; border-color: var(--mint); }
+details { margin-top: 6px; font-size: 13px; }
+summary { cursor: pointer; opacity: .75; }
+textarea { width: 100%; font: inherit; font-size: 13px; background: rgba(0,0,0,.35); color: var(--paper); border: 2px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-top: 4px; resize: vertical; }
+textarea.mod { border-color: var(--sun); }
+label.f { display: block; font-size: 12px; font-weight: 800; opacity: .7; margin-top: 6px; }
+.row { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.05); border: 2px solid var(--line); border-radius: 12px; padding: 7px 10px; }
+.row.changed { border-color: var(--sun); background: rgba(255,210,63,.07); }
+.row .lbl { flex: 1; font-size: 14px; }
+.row .lbl small { display: block; opacity: .55; font-size: 11.5px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.row .def { font-size: 12px; opacity: .6; min-width: 66px; text-align: right; }
+.row .rs { font-size: 12px; padding: 4px 9px 5px; }
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(80px); background: var(--mint); color: var(--ink); font-family: var(--font); font-size: 18px; padding: 10px 18px 12px; border-radius: 12px; transition: transform .25s cubic-bezier(.3,1.5,.5,1); z-index: 9; }
+#toast.on { transform: translateX(-50%) translateY(0); }
+.empty { opacity: .6; padding: 30px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>⚙️ <span>Tuning</span></h1>
+    <span id="count" class="none">nothing changed</span>
+    <input id="q" type="search" placeholder="Search anything: homing, Bruiser, lava, Supernova…" autocomplete="off">
+    <a class="b" href="index.html">▶ Play</a>
+    <button class="g" id="copy" title="Copy all your changes as a code">📋 Copy code</button>
+    <button class="g" id="paste" title="Load changes from a code">📥 Paste code</button>
+    <button class="hot" id="resetAll">Reset all</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<main id="main"></main>
+<div id="toast"></div>
+
+<script src="cards.js"></script>
+<script src="skills.js"></script>
+<script src="tune.js"></script>
+<script>
+'use strict';
+// The tuning page: edits Tune's settings (localStorage 'scr_tune'); the game reads them before every match.
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = v => String(Math.round(v * 1e6) / 1e6);
+const RAR = ['Common', 'Uncommon', 'Rare', 'Legendary'];
+const TABS = [['stats', '🧍 Player stats'], ['rules', '📜 Rules & traps'], ['classes', '🌳 Classes & skills'], ['cards', '🃏 Cards']];
+let cur = Tune.load(), tab = 'classes', cls = CLASSES[0].id, rar = 0;
+cur.n = cur.n || {}; cur.b = cur.b || {}; cur.c = cur.c || {}; cur.t = cur.t || {};
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1400); }
+function persist() { Tune.save(cur); updateCount(); toast('Saved ✓'); }
+function updateCount() {
+  const n = Tune.changed(cur) + Object.keys(cur.t).length, c = $('count');
+  c.textContent = n ? n + ' change' + (n > 1 ? 's' : '') : 'nothing changed'; c.classList.toggle('none', !n);
+}
+
+// an effect function shown as readable code, with every number as a box
+function formulaHTML(it) {
+  const src = it.src;
+  let body = src.slice(src.indexOf('=>') + 2).trim(), off = src.indexOf(body);
+  if (body.startsWith('{')) { off += 1; body = body.slice(1, body.lastIndexOf('}')); }
+  // numbers inside the body, matched to their index in the whole source
+  const before = (src.slice(0, off).match(Tune.NUM) || []).length;
+  const pretty = t => esc(t).replace(/Math\./g, '').replace(/\bs\.(\w+)/g, (m, k) => Tune.STAT_LABELS[k] ? `<span class="st" title="${esc(Tune.STAT_LABELS[k])}">${k}</span>` : k)
+    .replace(/\*=/g, '<span class="op">×=</span>').replace(/ \* /g, ' × ').replace(/\br\b/g, 'rank').replace(/;\s*/g, ';<br>');
+  let out = '', last = 0, k = before;
+  body.replace(Tune.NUM, (m, _g, at) => {
+    out += pretty(body.slice(last, at));
+    const ov = cur.n[it.key] && cur.n[it.key][k], v = ov !== undefined ? ov : it.nums[k];
+    out += `<input class="n${ov !== undefined ? ' mod' : ''}" type="number" step="any" data-k="${it.key}" data-i="${k}" value="${fmt(v)}" title="Normally ${fmt(it.nums[k])}">`;
+    last = at + m.length; k++; return m;
+  });
+  out += pretty(body.slice(last));
+  return out.replace(/(<br>\s*)+$/, '');
+}
+function textHTML(it) {
+  const t = cur.t[it.key] || {};
+  const names = { desc: 'Description', good: 'Good lines (one per line)', bad: 'Bad lines (one per line)', pros: 'Strengths (one per line)', cons: 'Weaknesses (one per line)' };
+  return `<details><summary>✏️ Edit the text shown in the game</summary>${it.textFields.map(f => {
+    const v0 = Array.isArray(it.text0[f]) ? it.text0[f].join('\n') : it.text0[f] || '', v = typeof t[f] === 'string' ? t[f] : v0;
+    return `<label class="f">${names[f]}</label><textarea rows="${Array.isArray(it.text0[f]) ? 2 : 1}" class="${typeof t[f] === 'string' ? 'mod' : ''}" data-tk="${it.key}" data-f="${f}">${esc(v)}</textarea>`;
+  }).join('')}</details>`;
+}
+function shownDesc(it) {
+  const o = it.obj;
+  if (it.kind === 'card') return [...(o.good || []).map(x => '✅ ' + x), ...(o.bad || []).map(x => '❌ ' + x)].join(' · ');
+  if (it.kind === 'class') return [...(o.pros || []).map(x => '✅ ' + x), ...(o.cons || []).map(x => '❌ ' + x)].join(' · ');
+  return (o.desc || '') + (o.max > 1 ? ` (per rank, up to ${o.max} ranks)` : '');
+}
+const KIND = { class: 'Class bonus', node: 'Skill', sig: 'Subclass power', card: 'Card' };
+function itemHTML(it) {
+  const changed = !!(cur.n[it.key] || cur.t[it.key]);
+  return `<div class="it${changed ? ' changed' : ''}" data-it="${it.key}"><div class="hd"><span class="ic">${it.icon}</span><b>${esc(it.name)}</b><span class="kind">${KIND[it.kind]}${it.kind === 'card' ? ' · ' + RAR[it.obj.rar] : ''}</span>${changed ? `<button class="g rs" data-reset="${it.key}">Reset</button>` : ''}</div>
+    <div class="desc">${esc(shownDesc(it))}</div><div class="fx">${formulaHTML(it)}</div>${textHTML(it)}</div>`;
+}
+function statRows(keys = Object.keys(Tune.BASE0)) {
+  return `<div class="grid">${keys.map(k => {
+    const ov = cur.b[k], v = ov !== undefined ? ov : Tune.BASE0[k];
+    return `<div class="row${ov !== undefined ? ' changed' : ''}" data-row="b:${k}"><div class="lbl">${esc(Tune.STAT_LABELS[k] || k)}<small>${k}</small></div><span class="def">normally ${fmt(Tune.BASE0[k])}</span>
+      <input class="n${ov !== undefined ? ' mod' : ''}" type="number" step="any" data-b="${k}" value="${fmt(v)}">${ov !== undefined ? `<button class="g rs" data-rb="${k}">↺</button>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+function constRows(list) {
+  let html = '', g = null;
+  for (const c of list) {
+    if (c.group !== g) { if (g !== null) html += '</div>'; g = c.group; html += `<h3>${esc(g)}</h3><div class="grid">`; }
+    const ov = cur.c[c.k], v = ov !== undefined ? ov : c.def;
+    html += `<div class="row${ov !== undefined ? ' changed' : ''}"><div class="lbl">${esc(c.label)}</div><span class="def">normally ${fmt(c.def)}</span>
+      <input class="n${ov !== undefined ? ' mod' : ''}" type="number" step="${c.step}" min="${c.min}" max="${c.max}" data-c="${c.k}" value="${fmt(v)}">${ov !== undefined ? `<button class="g rs" data-rc="${c.k}">↺</button>` : ''}</div>`;
+  }
+  return html + (g !== null ? '</div>' : '');
+}
+
+function render() {
+  $('tabs').innerHTML = TABS.map(([id, label]) => `<button class="tab${tab === id ? ' on' : ''}" data-tab="${id}">${label}</button>`).join('');
+  const q = $('q').value.trim().toLowerCase(), main = $('main');
+  let html = `<div class="note">Change any number and it's <b>saved right away</b> in this browser. Your numbers are used in your practice games, and in
+    <b>online games you host</b> — everyone in your room plays with them. In someone else's room you play with theirs. Hover a blue word to see what it means.
+    <b>rank</b> is how many points are in a skill. Changing a number doesn't change the words on cards and skills — open "Edit the text" to fix those too.</div>`;
+  if (q) {
+    const hit = it => (it.name + ' ' + shownDesc(it) + ' ' + it.src + ' ' + (it.group || '') + ' ' + (CLASSES.find(c => c.id === it.group) || {}).name).toLowerCase().includes(q);
+    const items = Tune.items.filter(hit);
+    const consts = Tune.CONSTS.filter(c => (c.label + ' ' + c.group + ' ' + c.k).toLowerCase().includes(q));
+    const stats = Object.keys(Tune.BASE0).filter(k => (k + ' ' + (Tune.STAT_LABELS[k] || '')).toLowerCase().includes(q));
+    if (stats.length) html += `<h2>Player stats</h2>` + statRows(stats);
+    if (consts.length) html += `<h2>Rules & traps</h2>` + constRows(consts);
+    if (items.length) html += `<h2>Classes, skills and cards</h2><div class="grid">${items.slice(0, 150).map(itemHTML).join('')}</div>`;
+    if (!items.length && !consts.length && !stats.length) html += `<div class="empty">Nothing matches “${esc(q)}”.</div>`;
+  } else if (tab === 'stats') {
+    html += `<h2>What every player starts with</h2><p class="desc">Classes, skills and cards change these. For example, the Bruiser's 30% more health is on top of Health here.</p>` + statRows();
+  } else if (tab === 'rules') {
+    html += constRows(Tune.CONSTS);
+  } else if (tab === 'classes') {
+    html += `<div class="chips">${CLASSES.map(c => `<button class="chip${cls === c.id ? ' on' : ''}" style="--cc:${c.color}" data-cls="${c.id}">${c.icon} ${c.name}</button>`).join('')}</div>`;
+    const c = CLASSES.find(x => x.id === cls), mine = Tune.items.filter(it => it.group === c.id && it.kind !== 'card');
+    html += `<div style="--cc:${c.color}"><h2>${c.icon} ${c.name}</h2><div class="grid">${mine.filter(it => !it.sub).map(itemHTML).join('')}</div>`;
+    for (const sb of c.subs) html += `<h3>${sb.icon} ${esc(sb.name)} <small>${esc(sb.tag)}</small></h3><div class="grid">${mine.filter(it => it.sub === sb.id).map(itemHTML).join('')}</div>`;
+    html += '</div>';
+  } else {
+    html += `<div class="chips">${RAR.map((r, k) => `<button class="chip${rar === k ? ' on' : ''}" style="--cc:${RARITY[k].color}" data-rar="${k}">${r}</button>`).join('')}</div>`;
+    html += `<div class="grid">${Tune.items.filter(it => it.kind === 'card' && it.obj.rar === rar).map(itemHTML).join('')}</div>`;
+  }
+  main.innerHTML = html;
+  updateCount();
+}
+
+// ---- edits
+function setNum(key, i, v) {
+  const it = Tune.byKey[key]; if (!it) return;
+  const row = cur.n[key] = cur.n[key] || {};
+  if (!isFinite(v) || v === it.nums[i]) delete row[i]; else row[i] = v;
+  if (!Object.keys(row).length) delete cur.n[key];
+}
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.matches('input[data-k]')) { setNum(el.dataset.k, +el.dataset.i, parseFloat(el.value)); persist(); rerenderItem(el.dataset.k); }
+  else if (el.matches('input[data-b]')) { const k = el.dataset.b, v = parseFloat(el.value); if (!isFinite(v) || v === Tune.BASE0[k]) delete cur.b[k]; else cur.b[k] = v; persist(); render(); }
+  else if (el.matches('input[data-c]')) { const c = Tune.CONSTS.find(x => x.k === el.dataset.c); let v = parseFloat(el.value); if (isFinite(v)) v = Math.min(c.max, Math.max(c.min, v)); if (!isFinite(v) || v === c.def) delete cur.c[c.k]; else cur.c[c.k] = v; persist(); render(); }
+  else if (el.matches('textarea[data-tk]')) {
+    const it = Tune.byKey[el.dataset.tk], f = el.dataset.f, v0 = Array.isArray(it.text0[f]) ? it.text0[f].join('\n') : it.text0[f] || '';
+    const t = cur.t[it.key] = cur.t[it.key] || {};
+    if (el.value.trim() === v0.trim()) delete t[f]; else t[f] = el.value;
+    if (!Object.keys(t).length) delete cur.t[it.key];
+    persist(); rerenderItem(it.key, true);
+  }
+});
+function rerenderItem(key, keepOpen) {
+  const find = () => document.querySelector(`[data-it="${CSS.escape(key)}"]`);
+  let box = find(); if (!box) return render();
+  if (box.contains(document.activeElement)) { document.activeElement.blur(); box = find(); if (!box) return; } // blurring can fire 'change' again
+  const open = keepOpen || box.querySelector('details')?.open;
+  Tune.useLocal(); // so the description shown matches the saved text
+  const tmp = document.createElement('div'); tmp.innerHTML = itemHTML(Tune.byKey[key]);
+  const nb = tmp.firstElementChild; if (open) nb.querySelector('details').open = true;
+  if (box.isConnected && box.parentNode) box.parentNode.replaceChild(nb, box);
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('button'); if (!el) return;
+  if (el.dataset.tab) { tab = el.dataset.tab; $('q').value = ''; render(); scrollTo(0, 0); }
+  else if (el.dataset.cls) { cls = el.dataset.cls; render(); }
+  else if (el.dataset.rar) { rar = +el.dataset.rar; render(); }
+  else if (el.dataset.reset) { delete cur.n[el.dataset.reset]; delete cur.t[el.dataset.reset]; persist(); rerenderItem(el.dataset.reset); }
+  else if (el.dataset.rb) { delete cur.b[el.dataset.rb]; persist(); render(); }
+  else if (el.dataset.rc) { delete cur.c[el.dataset.rc]; persist(); render(); }
+});
+$('q').addEventListener('input', () => render());
+$('resetAll').onclick = () => { if (!confirm('Put every number and text back to normal?')) return; cur = { n: {}, b: {}, c: {}, t: {} }; persist(); render(); };
+$('copy').onclick = async () => {
+  const code = 'SCR1:' + btoa(unescape(encodeURIComponent(JSON.stringify(cur))));
+  try { await navigator.clipboard.writeText(code); toast('Code copied ✓'); } catch (e) { prompt('Copy this code:', code); }
+};
+$('paste').onclick = () => {
+  const code = prompt('Paste a tuning code (it replaces your current changes):'); if (!code) return;
+  try {
+    const t = JSON.parse(decodeURIComponent(escape(atob(code.trim().replace(/^SCR1:/, '')))));
+    if (!t || typeof t !== 'object') throw 0;
+    cur = { n: t.n || {}, b: t.b || {}, c: t.c || {}, t: t.t || {} }; persist(); Tune.useLocal(); render(); toast('Loaded ✓');
+  } catch (e) { alert("That code didn't work."); }
+};
+addEventListener('storage', e => { if (e.key === 'scr_tune') { cur = Object.assign({ n: {}, b: {}, c: {}, t: {} }, Tune.load()); Tune.useLocal(); render(); } });
+Tune.useLocal();
+render();
+</script>
+</body>
+</html>

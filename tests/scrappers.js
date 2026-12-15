@@ -198,6 +198,30 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check('online duos start with the same teams everywhere', await until(dh, `G.mode==='online' && JSON.stringify(G.teams)==='[0,1,0,1]'`)
     && await until(dg, `G.players.length===4 && JSON.stringify(G.teams)==='[0,1,0,1]'`));
   check('online duos run without errors', !dh.errors.length && !dg.errors.length, [...dh.errors, ...dg.errors].join(' | '));
+
+  // ---- tuning page: every number can be changed, it is saved, the game uses it, and guests use the host's numbers
+  const tc = await browser.newContext();
+  const tp = await open(tc, BASE.replace('index.html', 'tune.html'));
+  check('every effect on the tuning page rebuilds into the same stats', await tp.evaluate(`(()=>{ const bad = [];
+    for (const it of Tune.items) { const f2 = (0, eval)('(' + it.src + ')'), a = { ...BASE_STATS }, b = { ...BASE_STATS };
+      try { it.fn0(a, 2); f2(b, 2); } catch (e) { bad.push(it.key); continue; } if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(it.key); }
+    return Tune.items.length > 300 && Tune.items.filter(it => it.key.startsWith('card:')).length === CARDS.length && !bad.length; })()`));
+  await tp.click('button[data-cls="bru"]');
+  await tp.fill('input[data-k="cls:bru"][data-i="2"]', '1'); await tp.dispatchEvent('input[data-k="cls:bru"][data-i="2"]', 'change');
+  await tp.click('button[data-tab="stats"]'); await tp.fill('input[data-b="maxhp"]', '150'); await tp.dispatchEvent('input[data-b="maxhp"]', 'change');
+  await tp.click('button[data-tab="rules"]'); await tp.fill('input[data-c="winRounds"]', '4'); await tp.dispatchEvent('input[data-c="winRounds"]', 'change');
+  check('tuning changes are saved', await tp.evaluate(`(()=>{ const t = JSON.parse(localStorage.getItem('scr_tune')); return t.b.maxhp === 150 && t.c.winRounds === 4 && t.n['cls:bru'][2] === 1; })()`));
+  const tg = await open(tc, BASE);
+  check('the game uses the tuned numbers', await tg.evaluate(`computeStats([]).maxhp === 150 && TUNE.winRounds === 4 && computeStats([], { c: 'bru', s: '', n: {} }).speed === BASE_STATS.speed
+    && document.getElementById('winN').textContent === '4 rounds' && document.getElementById('tuneN').textContent === '3 changed'`));
+  check("in someone else's room you play with the host's numbers, then get yours back", await tg.evaluate(`(()=>{
+    Tune.useHost({ b: { maxhp: 90 }, c: { winRounds: 7 }, n: {} }); const a = computeStats([]).maxhp === 90 && TUNE.winRounds === 7 && computeStats([], { c: 'bru', s: '', n: {} }).speed < BASE_STATS.speed;
+    Tune.useLocal(); return a && computeStats([]).maxhp === 150 && TUNE.winRounds === 4; })()`));
+  await tp.evaluate(`localStorage.removeItem('scr_tune')`);
+  await tg.reload(); await tg.waitForTimeout(300);
+  check('reset puts every number back', await tg.evaluate(`computeStats([]).maxhp === 100 && TUNE.winRounds === 10 && !Tune.changed(Tune.load())`));
+  check('tuning page runs without errors', !tp.errors.length && !tg.errors.length, [...tp.errors, ...tg.errors].join(' | '));
+  await tc.close();
   await dg.close(); await dh.close();
 
   // ---- online between three tabs (two guests)
