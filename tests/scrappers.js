@@ -203,7 +203,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const rc = await browser.newContext();
   const rp = await open(rc, BASE);
   await rp.click('#btnTest');
-  check('the test range opens with one 300 HP dummy', await until(rp, `G.mode==='test' && G.phase==='fight' && G.players.length===2 && G.players[1].ctrl==='dummy' && G.players[1].hp===300`));
+  check('the practice room setup opens with maps, switches and a bot editor', await until(rp, `UI.screen==='practice' && document.querySelectorAll('#prMaps button').length===MAPS.length+1 && document.querySelectorAll('#practice .pr-sw').length===3 && !!document.getElementById('prEdit').querySelector('[data-cls="arc"]')`));
+  await rp.click('#prStart');
+  check('the test range opens with one 300 HP dummy', await until(rp, `G.mode==='test' && G.phase==='fight' && G.players.length===2 && G.players[1].pr && G.players[1].hp===300`));
   await rp.click('#tbSpawn'); await rp.keyboard.press('KeyF');
   check('the button and F spawn more dummies', await until(rp, `G.players.length===4 && G.players.slice(1).every(p => p.hp===300)`));
   check('dummies get knocked back and poisoned, but never walk', await rp.evaluate(`(async()=>{ const d = G.players[1], x0 = d.x;
@@ -227,6 +229,22 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     }
     clearDummies(); return ok; })()`));
   check('remove dummies clears the range', await rp.evaluate(`G.players.length === 1`));
+  // practice room: a custom setup on a real map, with bots that move, shoot and block
+  await rp.evaluate(`document.getElementById('tbSetup').click()`);
+  await until(rp, `UI.screen==='practice'`);
+  await rp.click('#prMaps button[data-map="0"]'); await rp.click('#prMore');
+  for (const sw of ['move', 'shoot', 'block']) await rp.click(`.pr-sw[data-sw="${sw}"]`);
+  await rp.click('button[data-tab="0"]'); await rp.click('button[data-cls="arc"]'); await rp.click('button[data-sub="hex"]'); await rp.click('button[data-sub="void"]');
+  await rp.click('#prMax'); await rp.selectOption('#prCardSel', 'haymaker'); await rp.click('#prAddCard');
+  await rp.fill('#prHp', '450'); await rp.dispatchEvent('#prHp', 'change');
+  check('the setup is saved', await rp.evaluate(`(()=>{ const c = JSON.parse(localStorage.getItem('scr_practice')); return c.map === 0 && c.move && c.shoot && c.block && c.bots.length === 2 && c.bots[0].c === 'arc' && c.bots[0].s === 'hex' && c.bots[0].x[0] === 'void' && c.bots[0].hp === 450 && c.bots[0].cards[0] === 'haymaker' && c.bots[0].n.vo_phase === 3; })()`));
+  await rp.click('#prStart');
+  check('practice uses the map, the bot loadouts and teams (bots only go after you)', await until(rp, `G.mode==='test' && G.map.name==='The Plaza' && G.players.length===3 && G.players[1].st.maxhp===450 && G.players[1].cards[0]==='haymaker' && G.players[1].build.x[0]==='void' && JSON.stringify(G.teams)==='[0,1,1]'`));
+  check('bots that can move and shoot do', await until(rp, `G.bullets.some(b => b.o > 0) && G.players.slice(1).some(p => Math.abs(p.x - G.prSpots[p.spot][0]) > 30)`, 8000));
+  await rp.evaluate(`['move','shoot'].forEach(k => document.querySelector('#testbar .tb-sw[data-sw="' + k + '"]').click())`);
+  check('the in-game switches stop them moving and shooting', await rp.evaluate(`(async()=>{ await new Promise(r => setTimeout(r, 1500)); G.bullets = [];
+    const xs = G.players.slice(1).map(p => p.x); await new Promise(r => setTimeout(r, 1500));
+    return !G.prc.move && !G.prc.shoot && !G.bullets.some(b => b.o > 0) && G.players.slice(1).every((p, k) => !p.alive || Math.abs(p.x - xs[k]) < 40); })()`));
   check('test range runs without errors', !rp.errors.length, rp.errors.join(' | '));
   await rc.close();
 

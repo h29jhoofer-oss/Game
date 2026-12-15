@@ -473,7 +473,7 @@ function step(dt) {
     if (p.ctrl === 'remote') { updateRemote(p, dt); continue; }
     if (G.mode === 'test') testTick(p, dt);
     if (!p.alive || p.gone || frozen) continue;
-    const inp = p.ctrl === 'human' ? humanInput(p) : p.ctrl === 'dummy' ? dummyInput(p) : botInput(p, dt);
+    const inp = p.ctrl === 'human' ? humanInput(p) : p.pr ? practiceInput(p, dt) : botInput(p, dt);
     updateLocal(p, inp, dt);
   }
   if (!frozen) updateBullets(dt);
@@ -1915,7 +1915,7 @@ function drawPlayer(p, dt) {
   if (p.readyFlash > 0) { ctx.globalAlpha = p.readyFlash; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, r + 7 + (1 - p.readyFlash) * 10, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
   // hp bar + ammo
   const bw = 64, bx = p.x - bw / 2, by = p.y - r - 22 - (p.hat !== 'none' ? 10 : 0);
-  const tc = G.teams && G.mode !== 'attract' ? TEAMS[G.teams[p.i]].color : null;
+  const tc = G.teams && G.mode !== 'attract' && G.mode !== 'test' ? TEAMS[G.teams[p.i]].color : null;
   if (tc && p.alive) { // team ring at the feet
     ctx.strokeStyle = tc; ctx.lineWidth = 3; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(p.x, p.y + r + 3, r * 1.05, 5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
   }
@@ -1924,7 +1924,7 @@ function drawPlayer(p, dt) {
   ctx.fillStyle = '#ffffff'; rrect(bx, by, bw * clamp(p.ghostHp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   ctx.fillStyle = p.hp < s.maxhp * 0.3 ? '#ff4060' : p.color; rrect(bx, by, bw * clamp(p.hp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   if (p.revives > 0) { ctx.font = `14px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('🔥', bx + bw + 4, by + 8); }
-  if (p.ctrl === 'dummy' && p.alive) drawDummyMeter(p, by);
+  if (p.pr && p.alive) drawDummyMeter(p, by);
   if (G.players.length > 2 && G.mode !== 'attract') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; outlined(p.name, p.x, by - 26, 14, p.color, 'rgba(20,10,30,0.9)', 4); }
   // ammo pips / reload ring
   const ay = by - 9;
@@ -2128,55 +2128,98 @@ function startBackgroundTicker() {
   } catch (e) { /* no workers: nothing to do */ }
 }
 
-// ---------------------------------------------------------------- test range
-// Practice on dummies that never move or shoot but take hits like a player: damage, knockback,
-// poison, slow, stun and so on. They have TUNE.dummyHp health (300 unless tuned) and come back a
-// moment after they are knocked out. You come back too. Nothing is scored.
-const DUMMY_COLORS = ['#c9c2d8', '#d8c9a8', '#a8c9d8', '#d8a8b8'];
-function startTest(prof) {
-  G.mode = 'test'; G.role = null; G.myId = 0; G.tasks = []; G.bullets = []; G.parts = []; G.texts = []; G.banner = null; G.ko = 0; G.teams = null;
+// ---------------------------------------------------------------- practice room
+// Practice against bots on any map. Switches decide whether the bots move, shoot and block (all off
+// makes them training dummies). Each bot has its own class, subclasses, skill ranks, cards and
+// health. Bots and you come back a moment after a knockout, and nothing is scored.
+// cfg: { map: 'test' or a MAPS index, move, shoot, block, level: 0-2, bots: [{ c, s, x, n, cards, hp, color }] }
+const DUMMY_COLORS = ['#c9c2d8', '#d8c9a8', '#a8c9d8', '#d8a8b8', '#c8d8a8', '#d8b8e8', '#b8e8d8', '#e8c8a8'];
+const PRACTICE_MAX = 8;
+const defaultPracticeBot = () => ({ c: '', s: '', x: [], n: {}, cards: [], hp: TUNE.dummyHp });
+function startPractice(prof, cfg) {
+  cfg = Object.assign({ map: 'test', move: false, shoot: false, block: false, level: 1, bots: [defaultPracticeBot()] }, cfg || {});
+  G.mode = 'test'; G.role = null; G.myId = 0; G.tasks = []; G.bullets = []; G.parts = []; G.texts = []; G.banner = null; G.ko = 0;
+  G.prc = cfg;
   const me = makePlayer(0, prof, 'human'); me.owner = 0;
-  G.players = [me]; G.me = 0; G.dummyN = 0;
+  G.players = [me]; G.me = 0; G.dummyN = 0; G.teams = [0];
   G.scores = [0]; G.pipAnim = [[]]; G.stats = { dmg: [0], shots: [0], hits: [0], kills: [0] }; G.pending = new Set(); G.hands = {};
-  beginRound('test', 1); G.phase = 'fight'; G.phaseT = 1;
-  spawnDummy();
+  const mi = cfg.map === 'test' || !MAPS[cfg.map] ? 'test' : +cfg.map;
+  beginRound(mi, 1);
+  if (mi !== 'test' && cfg.bots.length > 1) { // more bots, bigger arena (as in a real match)
+    G.map = buildArena(mi, clamp(cfg.bots.length + 1, 2, 4)); resetWorld(); G.camSnap = true;
+    const [sx, sy] = G.map.spawn[0]; me.x = sx; me.y = sy - me.st.size + 20;
+  }
+  G.phase = 'fight'; G.phaseT = 1;
+  G.prSpots = practiceSpots(mi);
+  cfg.bots.slice(0, PRACTICE_MAX).forEach((b, k) => spawnPracticeBot(k));
 }
-function spawnDummy() {
+// where bots stand: fixed spots in the test range; elsewhere standing spots far from you, spread out
+function practiceSpots(mi) {
+  if (mi === 'test') return DUMMY_SPOTS.map(([x, y]) => [x, y]);
+  const me = G.players[G.me], all = arenaSpots(G.map, 22).filter(sp => Math.hypot(sp.x - me.x, sp.y - me.y) > 260);
+  const out = [];
+  while (out.length < 12 && all.length) {
+    let best = null, bd = -1;
+    for (const sp of all) {
+      const d = Math.min(Math.hypot(sp.x - me.x, sp.y - me.y) * 0.6, ...out.map(([x, y]) => Math.hypot(x - sp.x, (y + 22 - sp.y) * 1.5)));
+      if (d > bd) { bd = d; best = sp; }
+    }
+    if (bd < 60 && out.length) break;
+    out.push([best.x, best.y + 22]); all.splice(all.indexOf(best), 1);
+  }
+  return out.length ? out : [[G.map.spawn[1][0], G.map.spawn[1][1] + 20]];
+}
+// a bot from loadout `k` of the setup (new bots from the panel cycle through the loadouts)
+function spawnPracticeBot(k) {
   if (G.mode !== 'test') return null;
-  const live = G.players.filter(p => p.ctrl === 'dummy');
-  if (live.length >= DUMMY_SPOTS.length) { UI.toast('The range is full (' + DUMMY_SPOTS.length + ' dummies)'); return null; }
+  const live = G.players.filter(p => p.pr);
+  if (live.length >= Math.min(PRACTICE_MAX, G.prSpots.length)) { UI.toast('The room is full (' + Math.min(PRACTICE_MAX, G.prSpots.length) + ' bots)'); return null; }
+  const bots = G.prc.bots.length ? G.prc.bots : [defaultPracticeBot()];
+  const lo = bots[(k === undefined ? live.length : k) % bots.length];
   const used = new Set(live.map(p => p.spot));
-  const spot = DUMMY_SPOTS.findIndex((_, k) => !used.has(k));
+  const spot = G.prSpots.findIndex((_, j) => !used.has(j));
   const i = G.players.length, n = ++G.dummyN;
-  const p = makePlayer(i, { name: 'Dummy ' + n, color: DUMMY_COLORS[(n - 1) % DUMMY_COLORS.length], hat: 'none' }, 'dummy');
-  p.owner = 'd'; p.spot = spot;
-  G.players.push(p); G.scores.push(0); G.pipAnim.push([]);
-  for (const k in G.stats) G.stats[k].push(0);
-  resetDummy(p); p.spawnT = 0;
+  const build = lo.c ? { c: lo.c, s: lo.s || '', x: lo.x || [], n: lo.n || {} } : null;
+  const p = makePlayer(i, { name: 'Bot ' + n, color: lo.color || DUMMY_COLORS[(n - 1) % DUMMY_COLORS.length], hat: 'none', sk: build }, 'bot');
+  p.owner = 'b'; p.pr = true; p.spot = spot; p.lo = lo; p.botLevel = G.prc.level;
+  G.players.push(p); G.scores.push(0); G.pipAnim.push([]); G.teams.push(1);
+  for (const key in G.stats) G.stats[key].push(0);
+  resetPracticeBot(p); p.spawnT = 0;
   ring(p.x, p.y, 10, 90, '#ffffff', 0.4, 4); sfx('jump');
   return p;
 }
-function resetDummy(p) {
-  p.st = computeStats([]); p.st.maxhp = TUNE.dummyHp;
-  const [x, y] = DUMMY_SPOTS[p.spot];
+const spawnDummy = () => spawnPracticeBot();
+function resetPracticeBot(p) {
+  const lo = p.lo;
+  p.cards = (lo.cards || []).filter(id => CARD_BY_ID[id]);
+  p.st = computeStats(p.cards, p.build);
+  if (lo.hp > 0) p.st.maxhp = lo.hp;
+  const [x, y] = G.prSpots[p.spot];
   p.x = x; p.y = y - p.st.size; p.vx = p.vy = 0; p.alive = true; p.hp = p.st.maxhp; p.ghostHp = p.hpShown = p.hp; p.hpAcc = 0;
-  p.poisonT = 0; p.slowT = 0; p.stunT = 0; p.stunFx = 0; p.bubble = 0; p.revives = 0; p.lastHurtBy = -1; p.standOn = null;
+  p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0.6; p.burstQ = 0; p.blockT = 0; p.blockCd = p.st.blockBlast > 0 || p.st.meleeKb > 0 ? p.st.blockCd : 0;
+  p.poisonT = 0; p.slowT = 0; p.stunT = 0; p.stunFx = 0; p.bubble = p.st.bubble; p.revives = p.st.revives; p.lastHurtBy = -1; p.standOn = null;
+  p.flyFuel = undefined; p.flying = false; p.hazT = 0; p.ramT = 0; p.droneCd = 0.6; p.bot.decided.clear(); p.bot.goal = null;
   p.dLog = []; p.dTotal = 0; p.dLastT = -9; p.prevHp = p.hp; p.deadT = 0;
 }
 function clearDummies() {
-  G.players = G.players.filter(p => p.ctrl !== 'dummy');
-  const N = G.players.length; G.scores.length = N; G.pipAnim.length = N; for (const k in G.stats) G.stats[k].length = N;
+  G.players = G.players.filter(p => !p.pr);
+  const N = G.players.length; G.scores.length = N; G.pipAnim.length = N; G.teams.length = N; for (const k in G.stats) G.stats[k].length = N;
   G.bullets = G.bullets.filter(b => b.o < N); G.dummyN = 0;
 }
-function dummyInput(p) {
-  const me = G.players[G.me];
-  return { mx: 0, aim: me ? Math.atan2(me.y - p.y, me.x - p.x) : Math.PI, jumpPress: false, jumpHeld: false, aiming: false, fire: false, block: false, reload: false };
+// the switches: what practice bots are allowed to do
+function practiceInput(p, dt) {
+  const inp = botInput(p, dt), c = G.prc;
+  if (!c.move) { inp.mx = 0; inp.jumpPress = false; inp.jumpHeld = false; }
+  if (!c.shoot) { inp.fire = false; inp.aiming = false; p.burstQ = 0; }
+  if (!c.block) inp.block = false;
+  if (!c.shoot && !c.move) { const me = G.players[G.me]; if (me) inp.aim = Math.atan2(me.y - p.y, me.x - p.x); } // dummies just watch you
+  return inp;
 }
 function testTick(p, dt) {
   if (!p.alive) { // back on their feet shortly
     p.deadT = (p.deadT || 0) + dt;
-    if (p.deadT > (p.ctrl === 'dummy' ? 1.2 : 1)) {
-      if (p.ctrl === 'dummy') resetDummy(p);
+    if (p.deadT > (p.pr ? 1.2 : 1)) {
+      if (p.pr) resetPracticeBot(p);
       else {
         p.st = computeStats(p.cards, p.build); p.alive = true; p.hp = p.ghostHp = p.hpShown = p.st.maxhp; p.ammo = p.st.ammo; p.poisonT = p.slowT = p.stunT = 0;
         p.revives = p.st.revives; p.bubble = p.st.bubble; p.deadT = 0; const [sx, sy] = G.map.spawn[0]; p.x = sx; p.y = sy - p.st.size; p.vx = p.vy = 0;
@@ -2185,7 +2228,7 @@ function testTick(p, dt) {
     }
     return;
   }
-  if (p.ctrl !== 'dummy') return;
+  if (!p.pr) return;
   // damage meter: every drop in health counts (bullets, poison, blasts, traps)
   const lost = p.prevHp - p.hp; p.prevHp = p.hp;
   if (lost > 0) { if (G.time - p.dLastT > 3) { p.dTotal = 0; p.dLog = []; } p.dTotal += lost; p.dLog.push([G.time, lost]); p.dLastT = G.time; }
@@ -2200,7 +2243,7 @@ function drawDummyMeter(p, by) {
 function drawTestHUD() {
   const me = G.players[G.me]; if (!me) return;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  outlined('🎯 TEST RANGE', W / 2, 22, 24, '#ffe9a8');
+  outlined('🎯 PRACTICE · ' + G.map.name.toUpperCase(), W / 2, 22, 22, '#ffe9a8');
   const n = me.cards.length, size = n > 30 ? 18 : 26, gap = size + 4;
   me.cards.forEach((c, k) => {
     const card = CARD_BY_ID[c]; if (!card) return;
@@ -2210,7 +2253,7 @@ function drawTestHUD() {
     ctx.font = `${Math.round(size * 0.56)}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(card.icon, cx, cy + 1);
   });
 }
-// cards for yourself in the test range, from the side panel
+// cards for yourself, from the side panel
 function testGiveCard(id) {
   const me = G.players[G.me]; if (G.mode !== 'test' || !me || !CARD_BY_ID[id]) return;
   const f = me.hp / me.st.maxhp; me.cards.push(id); me.st = computeStats(me.cards, me.build);

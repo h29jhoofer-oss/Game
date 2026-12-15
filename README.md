@@ -131,11 +131,17 @@ Engineer: Scrapper's Wrench Swing · Medic: Plague Doctor's Miasma (poisons) · 
 for each wall. The Hexer heals at most 20% of the damage it deals. Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
 Guardian Angel, Thornback and Berserker were toned down.
 
-**Test range.** 🎯 Test range on the menu drops you in a practice arena with your skill-tree build and
-dummies that never move or shoot. They have 300 HP (changeable on the tuning page) and take everything a
-player would: damage, knockback, poison, slow and stun. A meter over each one shows the damage it took and
-the damage per second, and they come back a moment after a K.O. ➕ Spawn dummy (or the F key) adds
-another one, and the side panel can give you any card to try.
+**Practice room.** 🎯 Practice room on the menu sets up a session to work on your aim and technique:
+1. Pick the map: any arena, or the Test Range (a long floor, ledges and one thin wall).
+2. Set the bots: how many (1–8) and switches for whether they can move, shoot and block, plus their
+   skill. With every switch off they are training dummies that stand still.
+3. Customize each bot: class, up to two subclasses, the rank of every skill, any cards, and its health
+   (300 by default). Copy one bot to all of them with one click.
+
+You play with your own skill-tree build. Bots only go after you, and everyone comes back a moment after a
+knockout. Nothing is scored. A meter over each bot shows the damage it took and the damage per second. In
+the game, the side panel can spawn more bots (or press F), remove them, flip the move/shoot/block switches,
+give you any card, or take you back to the setup. The setup is saved in your browser.
 
 **Tuning page.** The ⚙️ Tuning button on the menu (or `scrappers/tune.html`) lets you change every
 number in the game without touching the code: base player stats, match rules, card odds, trap damage,

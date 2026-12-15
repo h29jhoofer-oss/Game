@@ -46,7 +46,7 @@ const UI = (() => {
   function show(name) {
     if (name === 'menu' || name === 'lobby') Tune.useLocal(); // back to your own numbers (online guests borrow the host's)
     screen = name;
-    ['menu', 'lobby', 'results', 'skills'].forEach(s => $(s).classList.toggle('hidden', s !== name));
+    ['menu', 'lobby', 'results', 'skills', 'practice'].forEach(s => $(s).classList.toggle('hidden', s !== name));
     $('ingame').classList.toggle('hidden', name !== 'game' && name !== 'results');
     $('testbar').classList.toggle('hidden', name !== 'test');
     if (name !== 'game') hideCards();
@@ -80,7 +80,7 @@ const UI = (() => {
     });
     $('btnOnline').onclick = () => { SFX.init(); SFX.click(); hostRoom(); };
     $('btnBot').onclick = () => { SFX.init(); SFX.click(); startBot(); };
-    $('btnTest').onclick = () => { SFX.init(); SFX.click(); startTestRange(); };
+    practiceEvents();
     // test range panel (buttons let go of focus so Space still blocks)
     $('tbCard').innerHTML = RARITY.map((r, k) => `<optgroup label="${r.name}">` + CARDS.filter(c => c.rar === k).map(c => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join('') + '</optgroup>').join('');
     const tb = (id, fn) => { $(id).onclick = e => { fn(); SFX.click(); e.currentTarget.blur(); }; };
@@ -88,6 +88,8 @@ const UI = (() => {
     tb('tbClear', () => clearDummies());
     tb('tbGive', () => { testGiveCard($('tbCard').value); toast(CARD_BY_ID[$('tbCard').value].name + ' added'); });
     tb('tbNoCards', () => testClearCards());
+    tb('tbSetup', () => { G.mode = 'none'; G.players = []; G.bullets = []; openPractice(); });
+    document.querySelectorAll('#testbar .tb-sw').forEach(b => { b.onclick = () => { if (!G.prc) return; G.prc[b.dataset.sw] = !G.prc[b.dataset.sw]; if (prc) { prc[b.dataset.sw] = G.prc[b.dataset.sw]; prSave(); } syncTestbar(); SFX.click(); b.blur(); }; });
     $('tbCard').addEventListener('change', e => e.target.blur());
     $('btnSkills').onclick = () => { SFX.init(); SFX.click(); openSkills(); };
     $('skClose').onclick = () => { SFX.click(); show('menu'); refreshProfile(); };
@@ -119,6 +121,7 @@ const UI = (() => {
       if (e.code === 'Escape' && (screen === 'game' || screen === 'test')) $('btnLeave').click();
       if (e.code === 'KeyF' && screen === 'test' && !e.repeat) spawnDummy();
       if (e.code === 'Escape' && screen === 'skills') $('skClose').click();
+      if (e.code === 'Escape' && screen === 'practice') $('prBack').click();
     });
     addEventListener('pointerdown', () => SFX.init(), { once: true });
   }
@@ -179,10 +182,111 @@ const UI = (() => {
     startGame('bot', { botLevel, players: list });
   }
 
-  function startTestRange() {
-    show('test'); $('ingame').classList.remove('hidden');
-    startTest(Object.assign({ owner: 0 }, myProfile()));
+  // ------------------------------------------------ practice room
+  // setup (saved in this browser): map, switches, and a loadout for each bot
+  let prc = null, prTab = 0;
+  function prLoad() {
+    let c = null; try { c = JSON.parse(localStorage.getItem('scr_practice')); } catch (e) {}
+    c = Object.assign({ map: 'test', move: false, shoot: false, block: false, level: 1, bots: [] }, c || {});
+    if (!Array.isArray(c.bots) || !c.bots.length) c.bots = [defaultPracticeBot()];
+    c.bots = c.bots.slice(0, PRACTICE_MAX).map(b => Object.assign(defaultPracticeBot(), b));
+    if (c.map !== 'test' && !MAPS[c.map]) c.map = 'test';
+    return c;
   }
+  const prSave = () => localStorage.setItem('scr_practice', JSON.stringify(prc));
+  const prColor = k => DUMMY_COLORS[k % DUMMY_COLORS.length];
+  function openPractice() {
+    prc = prc || prLoad(); prTab = Math.min(prTab, prc.bots.length - 1);
+    show('practice'); renderPractice();
+  }
+  function renderPractice() {
+    const maps = [['test', TEST_MAP]].concat(MAPS.map((m, i) => [i, m]));
+    $('prMaps').innerHTML = maps.map(([i, m]) => `<button data-map="${i}" class="${String(prc.map) === String(i) ? 'on' : ''}" style="background:linear-gradient(135deg,${m.bg[0]},${m.bg[1]})">${i === 'test' ? '🎯 ' : ''}${escapeHtml(m.name)}</button>`).join('');
+    $('prCount').textContent = prc.bots.length;
+    document.querySelectorAll('#practice .pr-sw').forEach(b => b.classList.toggle('on', !!prc[b.dataset.sw]));
+    $('prLevel').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.l === prc.level));
+    const can = [prc.move && 'move', prc.shoot && 'shoot', prc.block && 'block'].filter(Boolean);
+    $('prNote').textContent = can.length ? 'The bots will ' + can.join(', ').replace(/, ([^,]*)$/, ' and $1') + '. They come back a moment after you knock them out, and so do you.'
+      : 'All switches off: the bots are training dummies that stand still and watch you. Each shows the damage it takes.';
+    $('prTabs').innerHTML = prc.bots.map((b, k) => `<button data-tab="${k}" class="${k === prTab ? 'on' : ''}" style="--c:${prColor(k)}">🤖 Bot ${k + 1}${b.c ? ' · ' + CLASS_BY_ID[b.c].icon : ''}</button>`).join('');
+    renderBotEditor();
+  }
+  function renderBotEditor() {
+    const b = prc.bots[prTab], cls = b.c && CLASS_BY_ID[b.c];
+    const subs = cls ? [b.s, ...(b.x || [])].filter(Boolean) : [];
+    let h = `<div class="pr-top"><canvas id="prAvatar" width="168" height="168"></canvas><div>
+      <div class="pr-hp">❤️ Health <input type="number" id="prHp" min="1" max="100000" step="10" value="${b.hp}"> <small style="opacity:.6">(players have ${BASE_STATS.maxhp})</small></div>
+      <div style="margin-top:8px;display:flex;gap:6px"><button class="pr-mini" id="prCopy">📋 Copy this bot to all bots</button><button class="pr-mini" id="prReset">↺ Reset this bot</button></div></div></div>`;
+    h += `<div class="pr-sec">Class <small>sets its strengths, weaknesses and look</small></div><div class="pr-chips">`
+      + `<button class="pr-chip ${cls ? '' : 'on'}" data-cls="">⚪ No class</button>`
+      + CLASSES.map(c => `<button class="pr-chip ${b.c === c.id ? 'on' : ''}" data-cls="${c.id}" title="${escapeHtml(c.pros.concat(c.cons).join(' · '))}">${c.icon} ${escapeHtml(c.name)}</button>`).join('') + '</div>';
+    if (cls) {
+      h += `<div class="pr-sec">Subclasses <small>pick up to ${MAX_SUBS}; the first one sets its look</small></div><div class="pr-chips">`
+        + cls.subs.map(sb => `<button class="pr-chip ${subs.includes(sb.id) ? 'on' : ''}" data-sub="${sb.id}" title="${escapeHtml(sb.sig.name + ': ' + sb.sig.desc)}">${sb.icon} ${escapeHtml(sb.name)}${subs.indexOf(sb.id) === 0 && subs.length > 1 ? ' ①' : ''}</button>`).join('') + '</div>';
+      const nodes = cls.nodes.concat(...subs.map(id => cls.subs.find(sb => sb.id === id).nodes));
+      h += `<div class="pr-sec">Skills <small>hover a name to see what it does</small><span class="pr-mini" style="margin-left:auto;cursor:pointer" id="prMax">⬆ Max all</span><span class="pr-mini" style="cursor:pointer" id="prZero">0 all</span></div><div class="pr-nodes">`
+        + nodes.map(nd => { const r = (b.n || {})[nd.id] || 0; return `<div class="pr-node ${r ? 'on' : ''}"><span class="nm" title="${escapeHtml(nd.desc)}">${nd.icon} ${escapeHtml(nd.name)}</span><button data-dn="${nd.id}" data-d="-1">−</button><b>${r}/${nd.max}</b><button data-dn="${nd.id}" data-d="1">+</button></div>`; }).join('') + '</div>';
+    }
+    const opts = RARITY.map((r, k) => `<optgroup label="${r.name}">` + CARDS.filter(c => c.rar === k).map(c => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join('') + '</optgroup>').join('');
+    h += `<div class="pr-sec">Cards <small>${b.cards.length ? b.cards.length + ' card' + (b.cards.length > 1 ? 's' : '') : 'none yet'}</small></div>
+      <div style="display:flex;gap:6px"><select id="prCardSel">${opts}</select><button class="pr-mini" id="prAddCard">🃏 Give card</button>${b.cards.length ? '<button class="pr-mini" id="prNoCards">Remove all</button>' : ''}</div>
+      <div class="pr-cards">${b.cards.map((id, k) => { const c = CARD_BY_ID[id]; return c ? `<span class="pr-card" style="--c:${RARITY[c.rar].color}" title="${escapeHtml(c.good.concat(c.bad).join(' · '))}">${c.icon} ${escapeHtml(c.name)}<button data-rmcard="${k}">✕</button></span>` : ''; }).join('')}</div>`;
+    $('prEdit').innerHTML = h;
+    if (prc.lastCard && CARD_BY_ID[prc.lastCard]) $('prCardSel').value = prc.lastCard;
+    const cv = $('prAvatar'), g = cv.getContext('2d'); g.scale(2, 2);
+    drawAvatar(g, 42, 46, 28, prColor(prTab), 'none', 0, 0, b.c ? { c: b.c, s: b.s || '', x: b.x || [], n: b.n || {} } : null, {});
+  }
+  function practiceEvents() {
+    const changed = (all) => { prSave(); all ? renderPractice() : renderBotEditor(); };
+    $('btnTest').onclick = () => { SFX.init(); SFX.click(); openPractice(); };
+    $('prBack').onclick = () => { SFX.click(); toMenu(); };
+    $('prStart').onclick = () => { SFX.click(); prSave(); startPracticeRoom(); };
+    $('prLess').onclick = () => { if (prc.bots.length > 1) { prc.bots.pop(); prTab = Math.min(prTab, prc.bots.length - 1); SFX.click(); changed(true); } };
+    $('prMore').onclick = () => { if (prc.bots.length < PRACTICE_MAX) { prc.bots.push(JSON.parse(JSON.stringify(prc.bots[prc.bots.length - 1]))); prTab = prc.bots.length - 1; SFX.click(); changed(true); } else toast('Up to ' + PRACTICE_MAX + ' bots'); };
+    $('practice').addEventListener('click', e => {
+      const t = e.target.closest('button,[id]'); if (!t) return;
+      const b = prc.bots[prTab], d = t.dataset;
+      if (d.map !== undefined) { prc.map = d.map === 'test' ? 'test' : +d.map; SFX.click(); changed(true); }
+      else if (d.sw) { prc[d.sw] = !prc[d.sw]; SFX.click(); changed(true); }
+      else if (d.l !== undefined) { prc.level = +d.l; SFX.click(); changed(true); }
+      else if (d.tab !== undefined) { prTab = +d.tab; SFX.click(); renderPractice(); }
+      else if (d.cls !== undefined) { if (b.c !== d.cls) { b.c = d.cls; b.s = ''; b.x = []; b.n = {}; } SFX.click(); changed(true); }
+      else if (d.sub) {
+        let subs = [b.s, ...(b.x || [])].filter(Boolean);
+        if (subs.includes(d.sub)) {
+          subs = subs.filter(id => id !== d.sub);
+          for (const nd of CLASS_BY_ID[b.c].subs.find(sb => sb.id === d.sub).nodes) delete b.n[nd.id];
+        } else if (subs.length < MAX_SUBS) subs.push(d.sub);
+        else { toast('A bot can have ' + MAX_SUBS + ' subclasses at most (change that on the Tuning page)'); return; }
+        b.s = subs[0] || ''; b.x = subs.slice(1); SFX.click(); changed(false);
+      }
+      else if (d.dn) {
+        const cls = CLASS_BY_ID[b.c], nd = cls.nodes.concat(...cls.subs.map(sb => sb.nodes)).find(x => x.id === d.dn);
+        const r = clamp(((b.n || {})[d.dn] || 0) + +d.d, 0, nd.max); b.n = b.n || {}; if (r) b.n[d.dn] = r; else delete b.n[d.dn];
+        SFX.tick(r); changed(false);
+      }
+      else if (t.id === 'prMax' || t.id === 'prZero') {
+        const cls = CLASS_BY_ID[b.c], subs = [b.s, ...(b.x || [])].filter(Boolean);
+        b.n = {}; if (t.id === 'prMax') for (const nd of cls.nodes.concat(...subs.map(id => cls.subs.find(sb => sb.id === id).nodes))) b.n[nd.id] = nd.max;
+        SFX.click(); changed(false);
+      }
+      else if (t.id === 'prAddCard') { const id = $('prCardSel').value; prc.lastCard = id; b.cards.push(id); SFX.click(); changed(false); }
+      else if (t.id === 'prNoCards') { b.cards = []; SFX.click(); changed(false); }
+      else if (d.rmcard !== undefined) { b.cards.splice(+d.rmcard, 1); SFX.click(); changed(false); }
+      else if (t.id === 'prCopy') { prc.bots = prc.bots.map(() => JSON.parse(JSON.stringify(b))); SFX.click(); toast('Every bot now matches Bot ' + (prTab + 1)); changed(true); }
+      else if (t.id === 'prReset') { prc.bots[prTab] = defaultPracticeBot(); SFX.click(); changed(true); }
+    });
+    $('practice').addEventListener('change', e => {
+      if (e.target.id === 'prHp') { const v = Math.round(+e.target.value); prc.bots[prTab].hp = v >= 1 ? Math.min(100000, v) : TUNE.dummyHp; changed(false); }
+    });
+  }
+  function startPracticeRoom() {
+    show('test'); $('ingame').classList.remove('hidden');
+    startPractice(Object.assign({ owner: 0 }, myProfile()), JSON.parse(JSON.stringify(prc)));
+    syncTestbar();
+  }
+  function syncTestbar() { document.querySelectorAll('#testbar .tb-sw').forEach(b => b.classList.toggle('on', !!(G.prc && G.prc[b.dataset.sw]))); }
+
 
   // ------------------------------------------------ online: lobby
   function linkFor(code) {
