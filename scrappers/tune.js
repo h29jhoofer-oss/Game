@@ -48,7 +48,6 @@ const Tune = (() => {
     ['Skill tree', 'subCost', 'Points a subclass costs', 0, 50, 1],
     ['Skill tree', 'maxSubs', 'Most subclasses one player can have', 1, 8, 1],
     ['Skill tree', 'streakCap', 'Highest win-streak multiplier for points', 1, 20, 1],
-    ['Skill tree', 'arcHomingMax', 'Most homing the Arcanist gets from its skill tree', 0, 10, 0.05],
     ['Bullets', 'homingTurn', 'How fast homing bullets turn (per point of homing)', 0, 50, 0.1],
     ['Bullets', 'ghostWall', 'Damage left after a bullet passes through a wall (0.5 = half)', 0, 1, 0.05],
     ['Blocks', 'burstMinCd', 'Shield Burst: shortest block cooldown (seconds)', 0, 60, 0.5],
@@ -137,7 +136,7 @@ const Tune = (() => {
       const v = c.k in t.c ? t.c[c.k] : c.def;
       if (c.k.startsWith('rar')) RARITY[+c.k[3]].w = v; else TUNE[c.k] = v;
     }
-    SUB_UNLOCK = TUNE.subUnlock; SUB_COST = TUNE.subCost; STREAK_CAP = TUNE.streakCap; MAX_SUBS = TUNE.maxSubs; ARC_HOMING_MAX = TUNE.arcHomingMax;
+    SUB_UNLOCK = TUNE.subUnlock; SUB_COST = TUNE.subCost; STREAK_CAP = TUNE.streakCap; MAX_SUBS = TUNE.maxSubs;
     active = t;
   }
   const useLocal = () => { local = load(); apply(local, local.t); };

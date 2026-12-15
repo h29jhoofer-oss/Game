@@ -5,7 +5,7 @@
 // id or '', x: [extra subclass ids], n: { skill id: rank } } and is sent
 // with your profile, so in online matches everyone computes the same stats for you.
 // (let, not const: tune.js sets them from TUNE)
-let SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5, MAX_SUBS = 2, ARC_HOMING_MAX = 0.35;
+let SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5, MAX_SUBS = 2;
 
 // fx(s, r): change stats s for rank r. desc is per rank.
 const CLASSES = [
@@ -693,7 +693,6 @@ function applyBuild(s, b) {
   c.base(s);
   for (const node of c.nodes) if (b.n[node.id]) node.fx(s, b.n[node.id]);
   for (const sub of subsOf(b)) { sub.sig.fx(s); for (const node of sub.nodes) if (b.n[node.id]) node.fx(s, b.n[node.id]); }
-  if (c.id === 'arc') s.homing = Math.min(s.homing, ARC_HOMING_MAX); // well below one Seeker card (1); cards still stack on top
 }
 function buildLabel(b) {
   b = cleanBuild(b); if (!b) return '';

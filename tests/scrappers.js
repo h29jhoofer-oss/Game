@@ -70,10 +70,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     a.st=computeStats(['rocketjump'], null); a.aim=Math.PI/2; a.vy=0; a.ammo=3; fireVolley(a); ok.rocket = a.vy < -300;
     window.__ok=ok; return Object.values(ok).every(Boolean); })()`), await pg.evaluate('JSON.stringify(window.__ok)'));
   // ---- living arenas: every map at every size, with all the legendaries in play
-  check('Arcanist homing is weak (cards stack on top), Hexer heals 20%, walls halve ghost bullets', await pg.evaluate(`(()=>{
+  check('Arcanist homing stacks with no cap (cards on top), Hexer heals 20%, walls halve ghost bullets', await pg.evaluate(`(()=>{
     const hexMax = { c: 'arc', s: 'hex', x: ['void'], n: { a_focus: 3, a_flow: 3, a_seek: 3, a_rebound: 2, hx_splinter: 2, hx_haunt: 3, hx_drain: 3, vo_pull: 3, vo_null: 3, vo_phase: 3 } };
     const st = computeStats([], hexMax), seek = computeStats(['seeker'], hexMax), hex = computeStats([], { c: 'arc', s: 'hex', n: { hx_drain: 3 } });
-    const ok1 = st.homing <= ARC_HOMING_MAX + 1e-9 && ARC_HOMING_MAX <= 0.4 && seek.homing >= st.homing + 1 && Math.abs(hex.lifesteal - 0.2) < 1e-9;
+    const ok1 = Math.abs(st.homing - 0.51) < 1e-9 && seek.homing >= st.homing + 1 && Math.abs(hex.lifesteal - 0.2) < 1e-9;
     const rc = solids().find(q => q[2] > 60 && q[3] >= 20 && q[3] < 100); const [x, y, w, h] = rc;
     G.bullets = []; G.bullets.push({ id: 'gw', o: 0, x: x - 30, y: y + h / 2, vx: 1500, vy: 0, r: 4, d: 40, bn: 0, ex: 0, hm: 0, gh: 1, lf: 3, ps: 0, sl: 0, kb: 100, sp: 0, gv: 0, ls: 0, bh: 0, age: 0.5, trail: [], hidden: 0, dead: false });
     const b = G.bullets[0]; let k = 0; while (b.x < x + w + 30 && k++ < 400) updateBullets(1 / 240);
