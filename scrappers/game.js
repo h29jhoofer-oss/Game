@@ -439,7 +439,7 @@ function beginRound(mi, n) {
   G.wipeColor = G.map.bg[1]; G.banner = null; G.ko = 0; G.countdownSaid = -1; G.timeScale = 1; G.slowT = 0; G.zoomT = 0;
   G.players.forEach((p, i) => {
     p.st = computeStats(p.cards, p.build); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
-    p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = 0; p.blockT = 0;
+    p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = p.st.blockBlast > 0 ? p.st.blockCd : 0; p.blockT = 0; // Shield Burst starts the round charging
     p.poisonT = 0; p.slowT = 0; p.revives = p.st.revives; p.stunT = 0; p.bubble = p.st.bubble; p.stunFx = 0;
     p.lastHurtBy = -1; p.standOn = null; p.flyFuel = undefined; p.flying = false; p.hazT = 0; p.ramT = 0; p.droneCd = 0.6;
     const [sx, sy] = G.map.spawn[i] || G.map.spawn[i % 2];
@@ -837,8 +837,8 @@ function doBlock(p) {
     p.hp = Math.min(s.maxhp, p.hp + 25);
     const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 320, d: 50 * s.nova * s.power, kb: 1450, nv: 1 }; send(ev); applyAoe(ev);
   }
-  if (s.blockBlast && !s.nova) { // Guardian's Shield Burst: a mini supernova that barely hurts but hurls people away
-    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 280, d: s.blockBlast, kb: 1500 + s.blockKb, nv: 2 }; send(ev); applyAoe(ev);
+  if (s.blockBlast && !s.nova) { // Guardian's Shield Burst: a mini supernova that barely hurts
+    const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 250, d: s.blockBlast, kb: 1150, nv: 2 }; send(ev); applyAoe(ev);
   }
   if (s.shock) { const ev = { t: 'aoe', o: p.i, x: Math.round(p.x), y: Math.round(p.y), r: 170, d: 30 * s.shock * s.power, kb: 950 }; send(ev); applyAoe(ev); }
 }
