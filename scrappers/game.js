@@ -633,7 +633,7 @@ function updateBullets(dt) {
     if (b.age > b.lf) { b.dead = true; burst(b.x, b.y, 4, colorOf(b.o), 80, { type: 'smoke', smin: 3, smax: 6 }); continue; }
     if (b.hm) {
       const e = enemyOf(G.players[b.o] || {}, b.x, b.y);
-      if (e && b.age > 0.08) {
+      if (e && e.i !== b.o && b.age > 0.08) { // only ever curves toward someone else
         const sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx), want = Math.atan2(e.y - b.y, e.x - b.x);
         let d = want - cur; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
         const na = cur + clamp(d, -TUNE.homingTurn * b.hm * dt, TUNE.homingTurn * b.hm * dt);
@@ -669,7 +669,7 @@ function updateBullets(dt) {
         b.inW = inW;
       }
       for (const p of G.players) {
-        if (!p.alive || p.gone || (p.i === b.o && b.age < 0.3) || (b.hv && b.hv.includes(p.i)) || ally(G.players[b.o], p)) continue;
+        if (!p.alive || p.gone || (p.i === b.o && (!TUNE.selfHit || b.age < 0.3)) || (b.hv && b.hv.includes(p.i)) || ally(G.players[b.o], p)) continue;
         const rr = p.st.size + b.r;
         if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 > rr * rr) continue;
         if (p.ctrl !== 'remote') { localBulletHit(p, b); break; }
@@ -792,6 +792,7 @@ function explosion(x, y, rad, dmg, owner, kb) {
     if (d > rad + p.st.size) continue;
     if (p.blockT > 0) { p.blockFlash = 1; continue; }
     const f = 1 - 0.5 * d / (rad + p.st.size), a = Math.atan2(p.y - y, p.x - x);
+    if (p.i === owner && !TUNE.selfHit) { p.vx += Math.cos(a) * (kb + 400) * f * 0.6; p.vy += Math.sin(a) * (kb + 400) * f * 0.6 - 180 * f; continue; } // your own blast pushes you but never hurts
     hurtLocal(p, dmg * f * (p.i === owner ? 0.5 : 1), owner, Math.cos(a) * (kb + 400) * f, Math.sin(a) * (kb + 400) * f - 300 * f, {});
   }
 }

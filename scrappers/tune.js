@@ -48,6 +48,7 @@ const Tune = (() => {
     ['Skill tree', 'subCost', 'Points a subclass costs', 0, 50, 1],
     ['Skill tree', 'maxSubs', 'Most subclasses one player can have', 1, 8, 1],
     ['Skill tree', 'streakCap', 'Highest win-streak multiplier for points', 1, 20, 1],
+    ['Bullets', 'selfHit', 'Your own bullets and explosions can hurt you (0 = no, 1 = yes)', 0, 1, 1],
     ['Bullets', 'homingTurn', 'How fast homing bullets turn (per point of homing)', 0, 50, 0.1],
     ['Bullets', 'ghostWall', 'Damage left after a bullet passes through a wall (0.5 = half)', 0, 1, 0.05],
     ['Blocks', 'burstMinCd', 'Shield Burst: shortest block cooldown (seconds)', 0, 60, 0.5],
