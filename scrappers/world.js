@@ -231,7 +231,7 @@ function updateWorld(dt) {
     for (const sp of G.spikes) {
       const y0 = sp.dir < 0 ? sp.y - SPIKE_H : sp.y, y1 = y0 + SPIKE_H;
       if (p.x + r * 0.8 < sp.x || p.x - r * 0.8 > sp.x + sp.w || p.y + r < y0 || p.y - r > y1) continue;
-      hazardHit(p, 22, (p.x < sp.x + sp.w / 2 ? -1 : 1) * 260, sp.dir < 0 ? -1050 : 650, p.x, sp.dir < 0 ? sp.y - SPIKE_H / 2 : sp.y + SPIKE_H / 2);
+      hazardHit(p, TUNE.spikeDmg, (p.x < sp.x + sp.w / 2 ? -1 : 1) * 260, sp.dir < 0 ? -1050 : 650, p.x, sp.dir < 0 ? sp.y - SPIKE_H / 2 : sp.y + SPIKE_H / 2);
       break;
     }
     if (p.hazT > 0) continue;
@@ -239,7 +239,7 @@ function updateWorld(dt) {
       const dx = p.x - f.bx, dy = p.y - f.by, d = Math.hypot(dx, dy) || 1;
       if (d > r + FLAIL_R) continue;
       const k = 950 + Math.hypot(f.vx, f.vy) * 0.35;
-      hazardHit(p, 26, dx / d * k, dy / d * k - 450, f.bx + dx / d * FLAIL_R, f.by + dy / d * FLAIL_R);
+      hazardHit(p, TUNE.flailDmg, dx / d * k, dy / d * k - 450, f.bx + dx / d * FLAIL_R, f.by + dy / d * FLAIL_R);
       break;
     }
     if (p.hazT > 0) continue;
@@ -254,33 +254,33 @@ function trapHit(p, r) {
   for (const w of G.saws) {
     const dx = p.x - w.cx, dy = p.y - w.cy, d = Math.hypot(dx, dy) || 1;
     if (d > w.R + r * 0.85) continue;
-    return hazardHit(p, 24, dx / d * 900, Math.min(dy / d * 900, 0) - 500, w.cx + dx / d * w.R, w.cy + dy / d * w.R);
+    return hazardHit(p, TUNE.sawDmg, dx / d * 900, Math.min(dy / d * 900, 0) - 500, w.cx + dx / d * w.R, w.cy + dy / d * w.R);
   }
   for (const l of G.lasers) {
     if (l.st !== 2) continue;
     const hit = l.dir === 'h' ? p.x + r > l.x0 && p.x - r < l.x1 && Math.abs(p.y - l.y0) < r + 5 : p.y + r > l.y0 && p.y - r < l.y1 && Math.abs(p.x - l.x0) < r + 5;
     if (!hit) continue;
     sfx('zap');
-    return hazardHit(p, 20, l.dir === 'v' ? (p.x < l.x0 ? -700 : 700) : 0, l.dir === 'h' ? -900 : -300, l.dir === 'v' ? l.x0 : p.x, l.dir === 'h' ? l.y0 : p.y, '#ff3df0');
+    return hazardHit(p, TUNE.laserDmg, l.dir === 'v' ? (p.x < l.x0 ? -700 : 700) : 0, l.dir === 'h' ? -900 : -300, l.dir === 'v' ? l.x0 : p.x, l.dir === 'h' ? l.y0 : p.y, '#ff3df0');
   }
   for (const k of G.crushers) {
     if (k.st < 2 || p.x + r * 0.8 < k.x || p.x - r * 0.8 > k.x + k.w || p.y + r < k.yb - CRUSH_H || p.y - r > k.yb + 10) continue;
-    return hazardHit(p, 34, (p.x < k.x + k.w / 2 ? -1 : 1) * 1100, -350, p.x, k.yb);
+    return hazardHit(p, TUNE.crusherDmg, (p.x < k.x + k.w / 2 ? -1 : 1) * 1100, -350, p.x, k.yb);
   }
   for (const j of G.jets) {
     if (j.st !== 2 || Math.abs(p.x - j.x) > JET_W + r * 0.7 || p.y + r < j.y - j.h || p.y - r > j.y) continue;
-    return hazardHit(p, 18, (p.x < j.x ? -1 : 1) * 250, -1150, p.x, p.y + r * 0.5, '#ff8a2a');
+    return hazardHit(p, TUNE.jetDmg, (p.x < j.x ? -1 : 1) * 250, -1150, p.x, p.y + r * 0.5, '#ff8a2a');
   }
   for (const l of G.lava) {
     if (p.x < l.x0 || p.x > l.x1 || p.y + r < l.sy) continue;
     p.vy = Math.min(p.vy, 0);
-    hazardHit(p, 30, 0, -900, p.x, l.sy, '#ff8a2a');
-    p.vy = Math.min(p.vy, -1250); sfx('whoosh');
+    hazardHit(p, TUNE.lavaDmg, 0, -900, p.x, l.sy, '#ff8a2a');
+    p.vy = Math.min(p.vy, -TUNE.lavaBounce); sfx('whoosh');
     return;
   }
 }
 function hazardHit(p, dmg, kx, ky, x, y, col) {
-  p.hazT = 0.55;
+  p.hazT = TUNE.trapCooldown;
   burst(x, y, 14, ['#ffffff', col || '#ff4f6a', '#ffd0d8'], 420, { type: 'spark', lmin: 0.1, lmax: 0.3 });
   ring(x, y, 6, 46, col || '#ff4f6a', 0.3, 4);
   shake(6); sfx('spike');

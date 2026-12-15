@@ -4,7 +4,8 @@
 // (up to x5). Max out your subclass and you can take a second one (MAX_SUBS). A build is { c: class id, s: subclass
 // id or '', x: [extra subclass ids], n: { skill id: rank } } and is sent
 // with your profile, so in online matches everyone computes the same stats for you.
-const SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5, MAX_SUBS = 2, ARC_HOMING_MAX = 0.35;
+// (let, not const: tune.js sets them from TUNE)
+let SUB_UNLOCK = 4, SUB_COST = 2, STREAK_CAP = 5, MAX_SUBS = 2, ARC_HOMING_MAX = 0.35;
 
 // fx(s, r): change stats s for rank r. desc is per rank.
 const CLASSES = [
