@@ -60,28 +60,28 @@ const CLASSES = [
   },
   {
     id: 'bru', name: 'Bruiser', icon: '🛡️', color: '#ff8a3d', tag: 'Big, tough, and hard to move.',
-    pros: ['+30% HP', 'Take 10% less damage'], cons: ['-24% move speed', '-25% damage dealt', 'Bigger target'],
-    base: s => { s.maxhp *= 1.3; s.armor += 0.1; s.speed *= 0.76; s.size *= 1.12; s.power *= 0.75; },
+    pros: ['+30% HP', 'Take 10% less damage', 'Big bullets: +60% size, +60% knockback', 'Block recharges 1s faster'], cons: ['-24% move speed', '-36% bullet damage', 'Bigger target'],
+    base: s => { s.maxhp *= 1.3; s.armor += 0.1; s.speed *= 0.76; s.size *= 1.12; s.power *= 0.75; s.dmg *= 0.85; s.bsize *= 1.6; s.knock *= 1.6; s.blockCd -= 1; },
     nodes: [
       { id: 'b_skin', name: 'Thick Skin', icon: '🧱', max: 3, desc: '+8% HP', fx: (s, r) => { s.maxhp *= 1 + 0.08 * r; } },
       { id: 'b_hide', name: 'Iron Hide', icon: '⛓️', max: 3, desc: 'Take 4% less damage', fx: (s, r) => { s.armor += 0.04 * r; } },
       { id: 'b_hands', name: 'Heavy Hands', icon: '🥊', max: 3, desc: '+25% knockback', fx: (s, r) => { s.knock *= 1 + 0.25 * r; } },
-      { id: 'b_wind', name: 'Second Wind', icon: '💚', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+      { id: 'b_wind', name: 'Second Wind', icon: '💚', max: 3, desc: '+0.5 HP per second', fx: (s, r) => { s.regen += 0.5 * r; } },
     ],
     subs: [
       {
         id: 'guard', name: 'Guardian', icon: '🏰', tag: 'Nothing gets through.',
-        sig: { name: 'Bulwark', desc: 'Blocks last 50% longer and heal 15 HP', fx: s => { s.blockDur *= 1.5; s.blockHeal += 15; } },
+        sig: { name: 'Bulwark', desc: 'Blocks last 50% longer and heal 8 HP', fx: s => { s.blockDur *= 1.5; s.blockHeal += 8; } },
         nodes: [
           { id: 'gu_quick', name: 'Quick Guard', icon: '⏱️', max: 3, desc: '-0.3s block cooldown', fx: (s, r) => { s.blockCd -= 0.3 * r; } },
-          { id: 'gu_mend', name: 'Mending', icon: '🩹', max: 3, desc: 'Blocking heals 8 more HP', fx: (s, r) => { s.blockHeal += 8 * r; } },
+          { id: 'gu_mend', name: 'Mending', icon: '🩹', max: 3, desc: 'Blocking heals 4 more HP', fx: (s, r) => { s.blockHeal += 4 * r; } },
           { id: 'gu_mirror', name: 'Mirror Guard', icon: '🪞', max: 1, desc: 'Blocked bullets fly back', fx: s => { s.reflect = 1; } },
-          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a mini supernova that knocks enemies back (tiny damage; recharges in 8s+ and starts each round charging)', fx: (s, r) => { s.blockBlast += 4 * r; s.blockCd += 1.5 * r; } },
+          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a mini supernova that knocks enemies back (tiny damage; recharges in 5s+ and starts each round charging)', fx: (s, r) => { s.blockBlast += 4 * r; s.blockCd += 1.5 * r; } },
         ],
       },
       {
         id: 'bers', name: 'Berserker', icon: '🪓', tag: 'The more it hurts, the harder you hit.',
-        sig: { name: 'Bloodlust', desc: 'Heal 18% of the damage you deal', fx: s => { s.lifesteal += 0.18; } },
+        sig: { name: 'Bloodlust', desc: 'Heal 10% of the damage you deal', fx: s => { s.lifesteal += 0.1; } },
         nodes: [
           { id: 'be_rage', name: 'Rage', icon: '😡', max: 3, desc: 'Up to +15% damage when hurt', fx: (s, r) => { s.rage += 0.15 * r; } },
           { id: 'be_frenzy', name: 'Frenzy', icon: '🌪️', max: 3, desc: '+8% fire rate', fx: (s, r) => { s.rate *= 1 - 0.08 * r; } },
@@ -103,7 +103,7 @@ const CLASSES = [
         nodes: [
           { id: 'th_barb', name: 'Barbs', icon: '🦔', max: 3, desc: '+3 thorns damage', fx: (s, r) => { s.thorns += 4 * r; } },
           { id: 'th_bark', name: 'Bark Skin', icon: '🪵', max: 3, desc: 'Take 4% less damage', fx: (s, r) => { s.armor += 0.04 * r; } },
-          { id: 'th_root', name: 'Deep Roots', icon: '🌱', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+          { id: 'th_root', name: 'Deep Roots', icon: '🌱', max: 3, desc: '+0.5 HP per second', fx: (s, r) => { s.regen += 0.5 * r; } },
         ],
       },
     ],
@@ -446,10 +446,10 @@ const MORE_SUBS = {
         { id: 'ti_stone', name: 'Stoneskin', icon: '🪨', max: 3, desc: 'Take 3% less damage', fx: (s, r) => { s.armor += 0.03 * r; } },
       ] },
     { id: 'vik', name: 'Viking', icon: '⚔️', tag: 'Glory in battle.', look: { k: 'horns', c: '#f3ead8' },
-      sig: { name: 'Battle Cry', desc: 'Every knockout heals 30 HP; +10% damage', fx: s => { s.killHeal += 30; s.dmg *= 1.1; } },
+      sig: { name: 'Battle Cry', desc: 'Every knockout heals 15 HP; +10% damage', fx: s => { s.killHeal += 15; s.dmg *= 1.1; } },
       nodes: [
         { id: 'vk_axe', name: 'Axe Throw', icon: '🪓', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
-        { id: 'vk_mead', name: 'Mead', icon: '🍺', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+        { id: 'vk_mead', name: 'Mead', icon: '🍺', max: 3, desc: '+0.5 HP per second', fx: (s, r) => { s.regen += 0.5 * r; } },
         { id: 'vk_shield', name: 'Round Shield', icon: '🛡️', max: 2, desc: '-0.3s block cooldown', fx: (s, r) => { s.blockCd -= 0.3 * r; } },
       ] },
     { id: 'wrest', name: 'Wrestler', icon: '🤼', tag: 'Grab, slam, repeat.', look: { k: 'mohawk', c: '#ffd23f' },
@@ -460,7 +460,7 @@ const MORE_SUBS = {
         { id: 'wr_tough', name: 'Tough', icon: '💪', max: 3, desc: '+5% HP', fx: (s, r) => { s.maxhp *= 1 + 0.05 * r; } },
       ] },
     { id: 'warlord', name: 'Warlord', icon: '🚩', tag: 'Lead from the front.', look: { k: 'cape', c: '#6c48c9' },
-      sig: { name: 'Rally', desc: '+3 HP per second; blocking heals 10 HP', fx: s => { s.regen += 3; s.blockHeal += 10; } },
+      sig: { name: 'Rally', desc: '+1 HP per second; blocking heals 5 HP', fx: s => { s.regen += 1; s.blockHeal += 5; } },
       nodes: [
         { id: 'wl_banner', name: 'Banner', icon: '🚩', max: 3, desc: '+5% damage', fx: (s, r) => { s.dmg *= 1 + 0.05 * r; } },
         { id: 'wl_drums', name: 'War Drums', icon: '🥁', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },

@@ -99,7 +99,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     return out.saw > 0 && out.laser > 0 && out.off === 0 && out.crusher > 0 && out.jet > 0 && out.lava > 0 && bounced; })()`));
   check('Shield Burst starts each round still charging', await pg.evaluate(`(()=>{
     const [a, b] = G.players; a.build = { c: 'bru', s: 'guard', n: { gu_burst: 1 } }; G.tasks = []; beginRound(0, 1);
-    const ok = a.blockCd >= 8 && b.blockCd === 0; a.build = null; G.tasks = []; beginRound(0, 1); return ok && a.blockCd === 0; })()`));
+    const ok = a.blockCd >= 5 && b.blockCd === 0; a.build = null; G.tasks = []; beginRound(0, 1); return ok && a.blockCd === 0; })()`));
   await pg.evaluate(`(()=>{ const L = CARDS.filter(c => c.rar === 3).map(c => c.id); G.players[0].cards = L.slice(); G.players[1].cards = L.slice(); G.tasks = []; beginRound(4, 1); })()`);
   await pg.waitForTimeout(6000);
   check('legendary powers and hazards run without errors', pg.errors.length === 0, pg.errors.join(' | '));
@@ -128,11 +128,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check('choosing a subclass costs two points and changes stats', await until(sk, `UI.prof().sp===2 && UI.prof().build.s==='bers' && computeStats([], UI.prof().build).lifesteal > 0 && computeStats([], UI.prof().build).maxhp > BASE_STATS.maxhp`)
     && await sk.evaluate(`document.querySelectorAll('.sk-sub.chosen .sk-node.can').length===3 && document.querySelectorAll('.sk-sub.other').length===7`));
   await sk.evaluate(`document.querySelector('.sk-node.can[data-node="be_rage"]')?.click()`);
-  check('the Bruiser is slower and hits 25% softer', await sk.evaluate(`(()=>{ const b = computeStats([], { c: 'bru', s: '', n: {} }), z = computeStats([]);
-    return Math.abs(b.speed - z.speed * 0.76) < 0.01 && Math.abs(b.dmg - z.dmg * 0.75) < 0.01 && computeStats([], { c: 'bru', s: 'brawl', n: {} }).ram === 15 && computeStats([], { c: 'gun', s: '', n: {} }).power === 1 && computeStats([], { c: 'arc', s: '', n: {} }).maxhp === 100; })()`));
+  check('the Bruiser is slower, with big soft high-knockback shots, low regen and a faster block', await sk.evaluate(`(()=>{ const b = computeStats([], { c: 'bru', s: '', n: {} }), z = computeStats([]);
+    return Math.abs(b.speed - z.speed * 0.76) < 0.01 && Math.abs(b.dmg - z.dmg * 0.75 * 0.85) < 0.01 && Math.abs(b.bsize - z.bsize * 1.6) < 0.01 && Math.abs(b.knock - z.knock * 1.6) < 0.01 && b.blockCd === z.blockCd - 1 && computeStats([], { c: 'bru', s: '', n: { b_wind: 3 } }).regen === 1.5 && computeStats([], { c: 'bru', s: 'brawl', n: {} }).ram === 15 && computeStats([], { c: 'gun', s: '', n: {} }).power === 1 && computeStats([], { c: 'arc', s: '', n: {} }).maxhp === 100; })()`));
   check("Guardian's Shield Burst blasts nearby enemies", await sk.evaluate(`(()=>{
     const st = computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1 } }), st0 = computeStats([], { c: 'bru', s: 'guard', n: {} });
-    return st.blockBlast === 3 && st.blockCd >= 8 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1, gu_quick: 3 } }).blockCd >= 8 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 6 && 40 < 50; })()`));
+    return st.blockBlast === 3 && st.blockCd >= 5 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1, gu_quick: 3 } }).blockCd >= 5 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 6 && 40 < 50; })()`));
   check('a maxed subclass lets you add one more (two at most)', await sk.evaluate(`(()=>{
     const cls = { b_skin: 3, b_hide: 1 }, one = { c: 'bru', s: 'bers', x: [], n: { ...cls, be_rage: 3, be_frenzy: 3 } };
     const maxed = { ...one, n: { ...one.n, be_reck: 3 } }, two = cleanBuild({ ...maxed, x: ['thorn', 'nope', 'bers'] });
