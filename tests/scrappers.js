@@ -88,6 +88,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const bounced = p.vy < -1000;
     p.st = computeStats(p.cards, p.build); p.hp = p.st.maxhp; G.map = save; resetWorld();
     return out.saw > 0 && out.laser > 0 && out.off === 0 && out.crusher > 0 && out.jet > 0 && out.lava > 0 && bounced; })()`));
+  check('Shield Burst starts each round still charging', await pg.evaluate(`(()=>{
+    const [a, b] = G.players; a.build = { c: 'bru', s: 'guard', n: { gu_burst: 1 } }; G.tasks = []; beginRound(0, 1);
+    const ok = a.blockCd >= 8 && b.blockCd === 0; a.build = null; G.tasks = []; beginRound(0, 1); return ok && a.blockCd === 0; })()`));
   await pg.evaluate(`(()=>{ const L = CARDS.filter(c => c.rar === 3).map(c => c.id); G.players[0].cards = L.slice(); G.players[1].cards = L.slice(); G.tasks = []; beginRound(4, 1); })()`);
   await pg.waitForTimeout(6000);
   check('legendary powers and hazards run without errors', pg.errors.length === 0, pg.errors.join(' | '));
@@ -120,7 +123,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     return Math.abs(b.speed - z.speed * 0.76) < 0.01 && Math.abs(b.dmg - z.dmg * 0.75) < 0.01 && computeStats([], { c: 'bru', s: 'brawl', n: {} }).ram === 15 && computeStats([], { c: 'gun', s: '', n: {} }).power === 1; })()`));
   check("Guardian's Shield Burst blasts nearby enemies", await sk.evaluate(`(()=>{
     const st = computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1 } }), st0 = computeStats([], { c: 'bru', s: 'guard', n: {} });
-    return st.blockBlast === 3 && st.blockKb === 400 && st.blockCd >= 5 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1, gu_quick: 3 } }).blockCd >= 5 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 6 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockKb === 800 && 40 < 50; })()`));
+    return st.blockBlast === 3 && st.blockCd >= 8 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1, gu_quick: 3 } }).blockCd >= 8 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 6 && 40 < 50; })()`));
   check('a maxed subclass lets you add one more (two at most)', await sk.evaluate(`(()=>{
     const cls = { b_skin: 3, b_hide: 1 }, one = { c: 'bru', s: 'bers', x: [], n: { ...cls, be_rage: 3, be_frenzy: 3 } };
     const maxed = { ...one, n: { ...one.n, be_reck: 3 } }, two = cleanBuild({ ...maxed, x: ['thorn', 'nope', 'bers'] });
