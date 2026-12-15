@@ -75,7 +75,7 @@ const CLASSES = [
           { id: 'gu_quick', name: 'Quick Guard', icon: '⏱️', max: 3, desc: '-0.3s block cooldown', fx: (s, r) => { s.blockCd -= 0.3 * r; } },
           { id: 'gu_mend', name: 'Mending', icon: '🩹', max: 3, desc: 'Blocking heals 8 more HP', fx: (s, r) => { s.blockHeal += 8 * r; } },
           { id: 'gu_mirror', name: 'Mirror Guard', icon: '🪞', max: 1, desc: 'Blocked bullets fly back', fx: s => { s.reflect = 1; } },
-          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a mini supernova: 15 damage (block cooldown 5s+)', fx: (s, r) => { s.blockBlast += 20 * r; s.blockCd += 1.5 * r; } },
+          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a blast that hurls enemies away (tiny damage; block cooldown 5s+)', fx: (s, r) => { s.blockBlast += 4 * r; s.blockKb += 400 * r; s.blockCd += 1.5 * r; } },
         ],
       },
       {
