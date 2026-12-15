@@ -158,8 +158,8 @@ const CLASSES = [
   },
   {
     id: 'arc', name: 'Arcanist', icon: '✨', color: '#4fe0c0', tag: 'Bullets with a mind of their own.',
-    pros: ['+1 bullet bounce', 'Bullets curve toward enemies'], cons: ['-12% damage', '+0.2s reload'],
-    base: s => { s.bounces += 1; s.homing += 0.25; s.dmg *= 0.88; s.reload += 0.2; },
+    pros: ['+1 bullet bounce', 'Bullets curve toward enemies'], cons: ['-30% HP', '-12% damage', '+0.2s reload'],
+    base: s => { s.bounces += 1; s.homing += 0.25; s.dmg *= 0.88; s.reload += 0.2; s.maxhp *= 0.7; },
     nodes: [
       { id: 'a_focus', name: 'Focus', icon: '🔆', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
       { id: 'a_flow', name: 'Arcane Flow', icon: '💧', max: 3, desc: '-8% reload time', fx: (s, r) => { s.reload *= 1 - 0.08 * r; } },
