@@ -5,7 +5,7 @@
 const TUNE = {
   winRounds: 10, maxSubs: 2, subUnlock: 4, subCost: 2, streakCap: 5,
   homingTurn: 4.5, ghostWall: 0.5,
-  burstMinCd: 5, burstRadius: 250, burstKnock: 1150, novaDmg: 50, novaRadius: 320, novaHeal: 25, shockDmg: 30, shockRadius: 170,
+  burstMinCd: 5, meleeMinCd: 5, burstRadius: 250, burstKnock: 1150, novaDmg: 50, novaRadius: 320, novaHeal: 25, shockDmg: 30, shockRadius: 170,
   spikeDmg: 22, flailDmg: 26, sawDmg: 24, laserDmg: 20, crusherDmg: 34, jetDmg: 18, lavaDmg: 30, lavaBounce: 1250, trapCooldown: 0.55, dummyHp: 300,
 };
 const BASE_STATS = {
@@ -23,6 +23,8 @@ const BASE_STATS = {
   // air / on the first shot of a full magazine / on the last bullet; bounceDmg: per bounce; recoil: kick
   pierce: 0, wave: 0, accel: 0, grow: 0, execute: 0, stun: 0, thorns: 0, killHeal: 0, adren: 0, dash: 0,
   bubble: 0, airDmg: 0, firstDmg: 0, lastDmg: 0, bounceDmg: 0, recoil: 1, blockBlast: 0,
+  // melee: a blast around you when you block (one subclass skill per class). meleeKb > 0 turns it on.
+  meleeDmg: 0, meleeR: 0, meleeKb: 0, meleePoison: 0, meleeSlow: 0, meleeStun: 0,
   power: 1, // scales all the damage you deal (the Bruiser hits softer)
 };
 
@@ -144,7 +146,8 @@ function computeStats(cardIds, build) {
   s.shots = Math.min(15, s.shots);
   s.armor = Math.min(0.6, s.armor); s.dodge = Math.min(0.35, s.dodge); s.crit = Math.min(0.6, s.crit);
   s.blockCd = Math.max(0.6, s.blockCd);
-  if (s.power !== 1) { s.dmg *= s.power; s.ram *= s.power; s.thorns *= s.power; s.blockBlast *= s.power; }
+  if (s.power !== 1) { s.dmg *= s.power; s.ram *= s.power; s.thorns *= s.power; s.blockBlast *= s.power; s.meleeDmg *= s.power; }
+  if (s.meleeKb > 0) s.blockCd = Math.max(TUNE.meleeMinCd, s.blockCd); // melee blasts recharge slowly too
   if (s.blockBlast > 0) s.blockCd = Math.max(TUNE.burstMinCd, s.blockCd); // Shield Burst recharges slowly (and starts each round charging)
   s.pierce = Math.min(5, s.pierce); s.bubble = Math.min(5, s.bubble); s.stun = Math.min(0.8, s.stun);
   s.wave = Math.min(2.5, s.wave); s.accel = Math.min(3, s.accel); s.grow = Math.min(40, s.grow); s.recoil = Math.min(9, s.recoil);

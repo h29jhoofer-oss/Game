@@ -76,7 +76,7 @@ const CLASSES = [
           { id: 'gu_quick', name: 'Quick Guard', icon: '⏱️', max: 3, desc: '-0.3s block cooldown', fx: (s, r) => { s.blockCd -= 0.3 * r; } },
           { id: 'gu_mend', name: 'Mending', icon: '🩹', max: 3, desc: 'Blocking heals 4 more HP', fx: (s, r) => { s.blockHeal += 4 * r; } },
           { id: 'gu_mirror', name: 'Mirror Guard', icon: '🪞', max: 1, desc: 'Blocked bullets fly back', fx: s => { s.reflect = 1; } },
-          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Blocking sets off a mini supernova that knocks enemies back (tiny damage; recharges in 5s+ and starts each round charging)', fx: (s, r) => { s.blockBlast += 4 * r; s.blockCd += 1.5 * r; } },
+          { id: 'gu_burst', name: 'Shield Burst', icon: '💥', max: 2, desc: 'Melee: blocking sets off a mini supernova that knocks enemies back (tiny damage; recharges in 5s+ and starts each round charging)', fx: (s, r) => { s.blockBlast += 4 * r; s.blockCd += 1.5 * r; } },
         ],
       },
       {
@@ -649,6 +649,19 @@ const MORE_SUBS = {
   ],
 };
 for (const c of CLASSES) c.subs.push(...(MORE_SUBS[c.id] || []));
+// One subclass in every class has a melee attack: blocking sets off a blast around you that hits
+// everyone close (like the Guardian's Shield Burst). Each one recharges slowly (5s+, TUNE.meleeMinCd)
+// and starts every round still charging.
+const MELEE_NODES = {
+  duel: { id: 'du_whip', name: 'Pistol Whip', icon: '🔫', max: 2, desc: 'Melee: blocking whips your gun around, 10 damage and knockback to anyone close (recharges in 5s+)', fx: (s, r) => { s.meleeDmg += 10 * r; s.meleeR = Math.max(s.meleeR, 160); s.meleeKb = Math.max(s.meleeKb, 900); s.blockCd += 1 * r; } },
+  jest: { id: 'je_buzz', name: 'Joy Buzzer', icon: '🤝', max: 2, desc: 'Melee: blocking zaps anyone close for 6 damage and stuns them for 0.3s (recharges in 5s+)', fx: (s, r) => { s.meleeDmg += 6 * r; s.meleeR = Math.max(s.meleeR, 170); s.meleeKb = Math.max(s.meleeKb, 700); s.meleeStun = Math.max(s.meleeStun, 0.3); s.blockCd += 1 * r; } },
+  cryo: { id: 'cr_nova', name: 'Frost Nova', icon: '❄️', max: 2, desc: 'Melee: blocking bursts ice around you, 8 damage and slows anyone close by 35% (recharges in 5s+)', fx: (s, r) => { s.meleeDmg += 8 * r; s.meleeR = Math.max(s.meleeR, 190); s.meleeKb = Math.max(s.meleeKb, 700); s.meleeSlow = Math.max(s.meleeSlow, 0.35); s.blockCd += 1 * r; } },
+  scrap: { id: 'sc_wrench', name: 'Wrench Swing', icon: '🔧', max: 2, desc: 'Melee: blocking swings a wrench, 12 damage and big knockback to anyone close (recharges in 5s+)', fx: (s, r) => { s.meleeDmg += 12 * r; s.meleeR = Math.max(s.meleeR, 150); s.meleeKb = Math.max(s.meleeKb, 1000); s.blockCd += 1 * r; } },
+  plague: { id: 'pl_miasma', name: 'Miasma', icon: '🫧', max: 2, desc: 'Melee: blocking puffs out a cloud, 4 damage and poisons anyone close for 18 more over 3s (recharges in 5s+)', fx: (s, r) => { s.meleeDmg += 4 * r; s.meleePoison += 6 * r; s.meleeR = Math.max(s.meleeR, 190); s.meleeKb = Math.max(s.meleeKb, 600); s.blockCd += 1 * r; } },
+  monk: { id: 'mo_palm', name: 'Palm Strike', icon: '🫸', max: 2, desc: 'Melee: blocking strikes out, 8 damage, huge knockback and a short stun to anyone close (recharges in 5s+)', fx: (s, r) => { s.meleeDmg += 8 * r; s.meleeR = Math.max(s.meleeR, 150); s.meleeKb = Math.max(s.meleeKb, 1300); s.meleeStun = Math.max(s.meleeStun, 0.15); s.blockCd += 1 * r; } },
+  demo: { id: 'de_hammer', name: 'Sledgehammer', icon: '🔨', max: 2, desc: 'Melee: blocking slams a hammer down, 12 damage and heavy knockback to anyone close (recharges in 5s+)', fx: (s, r) => { s.meleeDmg += 12 * r; s.meleeR = Math.max(s.meleeR, 170); s.meleeKb = Math.max(s.meleeKb, 1150); s.blockCd += 1 * r; } },
+};
+for (const c of CLASSES) for (const sb of c.subs) if (MELEE_NODES[sb.id]) sb.nodes.push(MELEE_NODES[sb.id]);
 const CLASS_BY_ID = Object.fromEntries(CLASSES.map(c => [c.id, c]));
 
 // keep only known classes, subclasses and ranks (builds arrive from other players online).

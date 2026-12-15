@@ -214,6 +214,18 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await rp.selectOption('#tbCard', await rp.evaluate(`CARDS.find(c => c.rar === 3).id`)); await rp.click('#tbGive');
   check('the panel gives you any card and takes them away', await rp.evaluate(`G.players[0].cards.length === 1`) && (await rp.click('#tbNoCards'), await rp.evaluate(`G.players[0].cards.length === 0`)));
   await rp.click('#tbClear');
+  check('every class has a melee subclass, and its blast hits, knocks back and adds its effect', await rp.evaluate(`(async()=>{
+    spawnDummy(); const res = []; let ok = CLASSES.every(c => c.subs.some(sb => sb.nodes.some(n => /^Melee:/.test(n.desc))));
+    for (const [id, eff] of Object.entries({ du_whip: '', je_buzz: 'stun', cr_nova: 'slow', sc_wrench: '', pl_miasma: 'poison', mo_palm: 'stun', de_hammer: '' })) {
+      const c = CLASSES.find(c => c.subs.some(sb => sb.nodes.some(n => n.id === id))), sb = c.subs.find(sb => sb.nodes.some(n => n.id === id));
+      const st = computeStats([], { c: c.id, s: sb.id, n: { [id]: 1 } }); if (!(st.meleeKb > 0 && st.blockCd >= 5)) ok = false;
+      const me = G.players[0], d = G.players[1]; me.build = { c: c.id, s: sb.id, n: { [id]: 1 } }; me.st = st;
+      d.x = 900; d.y = 600; d.vx = d.vy = 0; d.hp = 300; d.poisonT = d.slowT = d.stunFx = 0; me.x = 810; me.y = 600; me.blockCd = 0; me.alive = true;
+      doBlock(me); await new Promise(r => setTimeout(r, 60));
+      const hit = d.hp < 300 && d.x > 905 && (!eff || (eff === 'poison' ? d.poisonT > 0 : eff === 'slow' ? d.slowT > 0 : d.stunFx > 0));
+      if (!hit) ok = false; res.push(id + ':' + hit);
+    }
+    clearDummies(); return ok; })()`));
   check('remove dummies clears the range', await rp.evaluate(`G.players.length === 1`));
   check('test range runs without errors', !rp.errors.length, rp.errors.join(' | '));
   await rc.close();

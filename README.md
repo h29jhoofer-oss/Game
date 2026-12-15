@@ -120,6 +120,13 @@ The Guardian's **Shield Burst** skill turns every block into a mini supernova th
 nearby back but barely scratches them (3 damage, 6 at two ranks). It recharges slowly: with Shield
 Burst your block takes at least 5 seconds to come back, and it starts every round still charging.
 
+**Melee.** One subclass in every class has a melee skill: blocking sets off a blast around you that
+damages and knocks back anyone close. Each recharges slowly (block cooldown at least 5 seconds) and starts
+every round still charging. Bruiser: Guardian's Shield Burst (mostly knockback) · Gunslinger: Duelist's
+Pistol Whip · Trickster: Jester's Joy Buzzer (stuns) · Arcanist: Cryomancer's Frost Nova (slows) ·
+Engineer: Scrapper's Wrench Swing · Medic: Plague Doctor's Miasma (poisons) · Ninja: Monk's Palm Strike
+(huge knockback, short stun) · Grenadier: Demolisher's Sledgehammer.
+
 **Balance.** Bullets that pass through walls (Voidcaller, the Phantom card) lose half their damage
 for each wall. The Hexer heals at most 20% of the damage it deals. Explosion builds (Stormcaller, Bombardier and the Grenadier class), Desperado, Shuriken,
 Guardian Angel, Thornback and Berserker were toned down.
