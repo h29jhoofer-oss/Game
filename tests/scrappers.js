@@ -120,7 +120,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     && await sk.evaluate(`document.querySelectorAll('.sk-sub.chosen .sk-node.can').length===3 && document.querySelectorAll('.sk-sub.other').length===7`));
   await sk.evaluate(`document.querySelector('.sk-node.can[data-node="be_rage"]')?.click()`);
   check('the Bruiser is slower and hits 25% softer', await sk.evaluate(`(()=>{ const b = computeStats([], { c: 'bru', s: '', n: {} }), z = computeStats([]);
-    return Math.abs(b.speed - z.speed * 0.76) < 0.01 && Math.abs(b.dmg - z.dmg * 0.75) < 0.01 && computeStats([], { c: 'bru', s: 'brawl', n: {} }).ram === 15 && computeStats([], { c: 'gun', s: '', n: {} }).power === 1; })()`));
+    return Math.abs(b.speed - z.speed * 0.76) < 0.01 && Math.abs(b.dmg - z.dmg * 0.75) < 0.01 && computeStats([], { c: 'bru', s: 'brawl', n: {} }).ram === 15 && computeStats([], { c: 'gun', s: '', n: {} }).power === 1 && computeStats([], { c: 'arc', s: '', n: {} }).maxhp === 70; })()`));
   check("Guardian's Shield Burst blasts nearby enemies", await sk.evaluate(`(()=>{
     const st = computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1 } }), st0 = computeStats([], { c: 'bru', s: 'guard', n: {} });
     return st.blockBlast === 3 && st.blockCd >= 8 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1, gu_quick: 3 } }).blockCd >= 8 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 6 && 40 < 50; })()`));
