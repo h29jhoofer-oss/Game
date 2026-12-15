@@ -6,7 +6,7 @@ const TUNE = {
   winRounds: 10, maxSubs: 2, subUnlock: 4, subCost: 2, streakCap: 5, arcHomingMax: 0.35,
   homingTurn: 4.5, ghostWall: 0.5,
   burstMinCd: 8, burstRadius: 250, burstKnock: 1150, novaDmg: 50, novaRadius: 320, novaHeal: 25, shockDmg: 30, shockRadius: 170,
-  spikeDmg: 22, flailDmg: 26, sawDmg: 24, laserDmg: 20, crusherDmg: 34, jetDmg: 18, lavaDmg: 30, lavaBounce: 1250, trapCooldown: 0.55,
+  spikeDmg: 22, flailDmg: 26, sawDmg: 24, laserDmg: 20, crusherDmg: 34, jetDmg: 18, lavaDmg: 30, lavaBounce: 1250, trapCooldown: 0.55, dummyHp: 300,
 };
 const BASE_STATS = {
   maxhp: 100, speed: 430, jump: 1000, airJumps: 0, size: 20, pgrav: 1,

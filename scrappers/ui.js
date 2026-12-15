@@ -48,6 +48,7 @@ const UI = (() => {
     screen = name;
     ['menu', 'lobby', 'results', 'skills'].forEach(s => $(s).classList.toggle('hidden', s !== name));
     $('ingame').classList.toggle('hidden', name !== 'game' && name !== 'results');
+    $('testbar').classList.toggle('hidden', name !== 'test');
     if (name !== 'game') hideCards();
   }
 
@@ -79,6 +80,15 @@ const UI = (() => {
     });
     $('btnOnline').onclick = () => { SFX.init(); SFX.click(); hostRoom(); };
     $('btnBot').onclick = () => { SFX.init(); SFX.click(); startBot(); };
+    $('btnTest').onclick = () => { SFX.init(); SFX.click(); startTestRange(); };
+    // test range panel (buttons let go of focus so Space still blocks)
+    $('tbCard').innerHTML = RARITY.map((r, k) => `<optgroup label="${r.name}">` + CARDS.filter(c => c.rar === k).map(c => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join('') + '</optgroup>').join('');
+    const tb = (id, fn) => { $(id).onclick = e => { fn(); SFX.click(); e.currentTarget.blur(); }; };
+    tb('tbSpawn', () => spawnDummy());
+    tb('tbClear', () => clearDummies());
+    tb('tbGive', () => { testGiveCard($('tbCard').value); toast(CARD_BY_ID[$('tbCard').value].name + ' added'); });
+    tb('tbNoCards', () => testClearCards());
+    $('tbCard').addEventListener('change', e => e.target.blur());
     $('btnSkills').onclick = () => { SFX.init(); SFX.click(); openSkills(); };
     $('skClose').onclick = () => { SFX.click(); show('menu'); refreshProfile(); };
     $('skReset').onclick = resetTree;
@@ -105,7 +115,9 @@ const UI = (() => {
     addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
       if (e.code === 'KeyM') $('btnMute').click();
-      if (e.code === 'Escape' && screen === 'game') $('btnLeave').click();
+      if (e.target.tagName === 'SELECT') return;
+      if (e.code === 'Escape' && (screen === 'game' || screen === 'test')) $('btnLeave').click();
+      if (e.code === 'KeyF' && screen === 'test' && !e.repeat) spawnDummy();
       if (e.code === 'Escape' && screen === 'skills') $('skClose').click();
     });
     addEventListener('pointerdown', () => SFX.init(), { once: true });
@@ -165,6 +177,11 @@ const UI = (() => {
     if (duos && list.length === 4) list.forEach((s, k) => { s.tm = PAIRINGS[1][k]; });
     show('game');
     startGame('bot', { botLevel, players: list });
+  }
+
+  function startTestRange() {
+    show('test'); $('ingame').classList.remove('hidden');
+    startTest(Object.assign({ owner: 0 }, myProfile()));
   }
 
   // ------------------------------------------------ online: lobby

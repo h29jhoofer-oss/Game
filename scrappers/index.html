@@ -81,6 +81,13 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 #ingame { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 8px; z-index: 5; }
 #ingame button { width: 36px; height: 32px; border-radius: 10px; background: rgba(0,0,0,.35); color: #fff; font-size: 16px; opacity: .65; }
 #ingame button:hover { opacity: 1; }
+#testbar { position: absolute; left: 10px; top: 10px; z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+#testbar button, #testbar select { font: 14px var(--font); padding: 5px 10px 6px; border-radius: 9px; background: rgba(10,8,20,.6); color: #fff; border: 1px solid rgba(255,255,255,.15); cursor: pointer; }
+#testbar button:hover { background: rgba(60,50,90,.8); }
+#testbar select { max-width: 190px; font-family: system-ui, sans-serif; font-size: 13px; }
+#testbar .tb-row { display: flex; gap: 6px; }
+#testbar kbd { font-size: 11px; background: rgba(255,255,255,.15); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.diff button.test-open { background: rgba(255,233,168,.15); color: #ffe9a8; }
 
 /* ---------- cards ---------- */
 #cards { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(20,12,40,.55), rgba(8,5,16,.88)); display: flex; flex-direction: column; align-items: center; justify-content: center; perspective: 1400px; animation: fadein .3s; }
@@ -358,7 +365,7 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
         <button class="btn hot big" id="btnOnline">⚔ Host a game<span class="sub">up to 4 players · create a room, send the link</span></button>
         <div class="joinrow"><input id="joinCode" maxlength="80" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button class="btn" id="btnJoin">Join game</button></div>
         <button class="btn mint" id="btnBot">🤖 Practice vs bots</button>
-        <div class="diff" id="diff"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button><span class="sep"></span><button data-n="1">1 bot</button><button data-n="2">2 bots</button><button data-n="3">3 bots</button><span class="sep"></span><button data-duo="1" id="btnDuo" title="2 vs 2: you and a bot against two bots">👥 Duos</button></div>
+        <div class="diff" id="diff"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button><span class="sep"></span><button data-n="1">1 bot</button><button data-n="2">2 bots</button><button data-n="3">3 bots</button><span class="sep"></span><button data-duo="1" id="btnDuo" title="2 vs 2: you and a bot against two bots">👥 Duos</button><span class="sep"></span><button class="test-open" id="btnTest" title="Try your build on dummies that stand still">🎯 Test range</button></div>
       </div>
       <div class="howto">
         <kbd>A</kbd><kbd>D</kbd> move &nbsp; <kbd>W</kbd> jump (wall-jump too) &nbsp; <b>Hold left click</b> to aim, <b>let go</b> to shoot<br>
@@ -419,6 +426,12 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
     </div>
   </div>
 
+  <div id="testbar" class="hidden">
+    <button id="tbSpawn" title="F">➕ Spawn dummy <kbd>F</kbd></button>
+    <button id="tbClear">🧹 Remove dummies</button>
+    <div class="tb-row"><select id="tbCard" aria-label="Card"></select><button id="tbGive">🃏 Give me</button></div>
+    <button id="tbNoCards">↺ Take my cards away</button>
+  </div>
   <div id="ingame" class="hidden"><button id="btnMute" title="Mute (M)">🔊</button><button id="btnLeave" title="Leave (Esc)">✕</button></div>
   <div id="toast"></div>
 </div>

@@ -30,6 +30,14 @@ const MAPS = [
   { name: 'Reactor', bg: ['#08201a', '#12503a'], block: '#dfffee', rects: [[160, 620, 960, 50], [260, 470, 180, 24], [840, 470, 180, 24], [560, 340, 160, 24], [120, 330, 120, 22], [1040, 330, 120, 22]], spawn: [[300, 580], [980, 580]] },
 ];
 
+// The test range (not in the random rotation): a long floor, ledges at different heights and one
+// thin wall, for trying out bouncing and wall-piercing shots.
+const TEST_MAP = { name: 'Test Range', bg: ['#141c2a', '#2c3e5a'], block: '#e8eef8',
+  rects: [[60, 620, 1160, 50], [700, 470, 26, 150], [820, 470, 200, 24], [520, 330, 200, 24], [900, 250, 200, 24], [60, 300, 30, 320], [1190, 300, 30, 320]],
+  spawn: [[220, 580], [1000, 580]] };
+// where test dummies stand (feet y), filled in this order
+const DUMMY_SPOTS = [[900, 620], [1060, 620], [780, 620], [1140, 620], [920, 470], [620, 330], [1000, 250], [560, 620], [1000, 470], [840, 620], [700, 330], [1080, 250]];
+
 // Arenas grow with the player count. The layouts above are drawn for 1280x720 (two players);
 // for three or four players they are stretched wider (and a little taller), stepping stones are
 // added wherever a ledge would be out of jumping reach, and extra spawn points are spread out.
@@ -38,7 +46,7 @@ const arenaCache = {};
 function buildArena(mi, n) {
   n = clamp(n, 2, 4);
   const key = mi + ':' + n; if (arenaCache[key]) return arenaCache[key];
-  const base = MAPS[mi], [WW, WH] = ARENA_SIZES[n], s = WW / 1280, sy = 1 + (s - 1) * 0.4;
+  const base = mi === 'test' ? TEST_MAP : MAPS[mi], [WW, WH] = ARENA_SIZES[n], s = WW / 1280, sy = 1 + (s - 1) * 0.4;
   const tx = x => (x - 640) * s + WW / 2, ty = y => WH - (720 - y) * sy;
   const rects = base.rects.map(([x, y, w, h]) => {
     const wide = w >= h, nw = wide ? w * s : w, nh = wide ? h : h * sy, cx = tx(x + w / 2);
@@ -172,7 +180,7 @@ let canvas, ctx, stageScale = 1, dpr = 1;
 function setupInput() {
   const JUMP = ['KeyW', 'ArrowUp'], BLOCK = ['Space', 'ShiftLeft', 'ShiftRight', 'KeyF', 'KeyQ'];
   addEventListener('keydown', e => {
-    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     if (!e.repeat) {
       if (JUMP.includes(e.code)) pressQ.jump++;
       if (BLOCK.includes(e.code)) pressQ.block++;
@@ -299,7 +307,7 @@ function hostStartRound() {
   dispatch({ t: 'round', m: mi, n: G.round + 1 });
 }
 function checkRoundEnd() {
-  if (!isHost() || G.phase !== 'fight' || G.roundEnding) return;
+  if (!isHost() || G.phase !== 'fight' || G.roundEnding || G.mode === 'test') return;
   if (new Set(activePlayers().filter(p => p.alive).map(p => teamOf(p.i))).size > 1) return;
   G.roundEnding = true;
   later(1.5, () => {
@@ -463,8 +471,9 @@ function step(dt) {
   updateWorld(dt);
   for (const p of G.players) {
     if (p.ctrl === 'remote') { updateRemote(p, dt); continue; }
+    if (G.mode === 'test') testTick(p, dt);
     if (!p.alive || p.gone || frozen) continue;
-    const inp = p.ctrl === 'human' ? humanInput(p) : botInput(p, dt);
+    const inp = p.ctrl === 'human' ? humanInput(p) : p.ctrl === 'dummy' ? dummyInput(p) : botInput(p, dt);
     updateLocal(p, inp, dt);
   }
   if (!frozen) updateBullets(dt);
@@ -1903,6 +1912,7 @@ function drawPlayer(p, dt) {
   ctx.fillStyle = '#ffffff'; rrect(bx, by, bw * clamp(p.ghostHp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   ctx.fillStyle = p.hp < s.maxhp * 0.3 ? '#ff4060' : p.color; rrect(bx, by, bw * clamp(p.hp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   if (p.revives > 0) { ctx.font = `14px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('🔥', bx + bw + 4, by + 8); }
+  if (p.ctrl === 'dummy' && p.alive) drawDummyMeter(p, by);
   if (G.players.length > 2 && G.mode !== 'attract') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; outlined(p.name, p.x, by - 26, 14, p.color, 'rgba(20,10,30,0.9)', 4); }
   // ammo pips / reload ring
   const ay = by - 9;
@@ -1973,7 +1983,8 @@ function drawHUD(dt) {
   if (!G.players.length) return;
   ctx.textBaseline = 'middle';
   const now = performance.now();
-  if (G.mode !== 'attract') {
+  if (G.mode === 'test') drawTestHUD();
+  else if (G.mode !== 'attract') {
     // scores: one block per player across the top, their cards along the bottom
     const N = G.players.length, seg = W / N;
     // duos: teammates sit side by side under their team's name
@@ -2103,6 +2114,99 @@ function startBackgroundTicker() {
       simulate(Math.min(0.05, (now - lastSim) / 1000));
     };
   } catch (e) { /* no workers: nothing to do */ }
+}
+
+// ---------------------------------------------------------------- test range
+// Practice on dummies that never move or shoot but take hits like a player: damage, knockback,
+// poison, slow, stun and so on. They have TUNE.dummyHp health (300 unless tuned) and come back a
+// moment after they are knocked out. You come back too. Nothing is scored.
+const DUMMY_COLORS = ['#c9c2d8', '#d8c9a8', '#a8c9d8', '#d8a8b8'];
+function startTest(prof) {
+  G.mode = 'test'; G.role = null; G.myId = 0; G.tasks = []; G.bullets = []; G.parts = []; G.texts = []; G.banner = null; G.ko = 0; G.teams = null;
+  const me = makePlayer(0, prof, 'human'); me.owner = 0;
+  G.players = [me]; G.me = 0; G.dummyN = 0;
+  G.scores = [0]; G.pipAnim = [[]]; G.stats = { dmg: [0], shots: [0], hits: [0], kills: [0] }; G.pending = new Set(); G.hands = {};
+  beginRound('test', 1); G.phase = 'fight'; G.phaseT = 1;
+  spawnDummy();
+}
+function spawnDummy() {
+  if (G.mode !== 'test') return null;
+  const live = G.players.filter(p => p.ctrl === 'dummy');
+  if (live.length >= DUMMY_SPOTS.length) { UI.toast('The range is full (' + DUMMY_SPOTS.length + ' dummies)'); return null; }
+  const used = new Set(live.map(p => p.spot));
+  const spot = DUMMY_SPOTS.findIndex((_, k) => !used.has(k));
+  const i = G.players.length, n = ++G.dummyN;
+  const p = makePlayer(i, { name: 'Dummy ' + n, color: DUMMY_COLORS[(n - 1) % DUMMY_COLORS.length], hat: 'none' }, 'dummy');
+  p.owner = 'd'; p.spot = spot;
+  G.players.push(p); G.scores.push(0); G.pipAnim.push([]);
+  for (const k in G.stats) G.stats[k].push(0);
+  resetDummy(p); p.spawnT = 0;
+  ring(p.x, p.y, 10, 90, '#ffffff', 0.4, 4); sfx('jump');
+  return p;
+}
+function resetDummy(p) {
+  p.st = computeStats([]); p.st.maxhp = TUNE.dummyHp;
+  const [x, y] = DUMMY_SPOTS[p.spot];
+  p.x = x; p.y = y - p.st.size; p.vx = p.vy = 0; p.alive = true; p.hp = p.st.maxhp; p.ghostHp = p.hpShown = p.hp; p.hpAcc = 0;
+  p.poisonT = 0; p.slowT = 0; p.stunT = 0; p.stunFx = 0; p.bubble = 0; p.revives = 0; p.lastHurtBy = -1; p.standOn = null;
+  p.dLog = []; p.dTotal = 0; p.dLastT = -9; p.prevHp = p.hp; p.deadT = 0;
+}
+function clearDummies() {
+  G.players = G.players.filter(p => p.ctrl !== 'dummy');
+  const N = G.players.length; G.scores.length = N; G.pipAnim.length = N; for (const k in G.stats) G.stats[k].length = N;
+  G.bullets = G.bullets.filter(b => b.o < N); G.dummyN = 0;
+}
+function dummyInput(p) {
+  const me = G.players[G.me];
+  return { mx: 0, aim: me ? Math.atan2(me.y - p.y, me.x - p.x) : Math.PI, jumpPress: false, jumpHeld: false, aiming: false, fire: false, block: false, reload: false };
+}
+function testTick(p, dt) {
+  if (!p.alive) { // back on their feet shortly
+    p.deadT = (p.deadT || 0) + dt;
+    if (p.deadT > (p.ctrl === 'dummy' ? 1.2 : 1)) {
+      if (p.ctrl === 'dummy') resetDummy(p);
+      else {
+        p.st = computeStats(p.cards, p.build); p.alive = true; p.hp = p.ghostHp = p.hpShown = p.st.maxhp; p.ammo = p.st.ammo; p.poisonT = p.slowT = p.stunT = 0;
+        p.revives = p.st.revives; p.bubble = p.st.bubble; p.deadT = 0; const [sx, sy] = G.map.spawn[0]; p.x = sx; p.y = sy - p.st.size; p.vx = p.vy = 0;
+      }
+      p.spawnT = 0; ring(p.x, p.y, 10, 90, '#ffffff', 0.4, 4);
+    }
+    return;
+  }
+  if (p.ctrl !== 'dummy') return;
+  // damage meter: every drop in health counts (bullets, poison, blasts, traps)
+  const lost = p.prevHp - p.hp; p.prevHp = p.hp;
+  if (lost > 0) { if (G.time - p.dLastT > 3) { p.dTotal = 0; p.dLog = []; } p.dTotal += lost; p.dLog.push([G.time, lost]); p.dLastT = G.time; }
+  while (p.dLog.length && G.time - p.dLog[0][0] > 3) p.dLog.shift();
+}
+function drawDummyMeter(p, by) {
+  if (G.time - p.dLastT > 3 || !p.dTotal) return;
+  const dps = p.dLog.reduce((a, e) => a + e[1], 0) / 3;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  outlined(Math.round(p.dTotal) + ' dmg · ' + Math.round(dps) + '/s', p.x, by - 44, 15, '#ffe9a8', 'rgba(20,10,30,0.9)', 4);
+}
+function drawTestHUD() {
+  const me = G.players[G.me]; if (!me) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  outlined('🎯 TEST RANGE', W / 2, 22, 24, '#ffe9a8');
+  const n = me.cards.length, size = n > 30 ? 18 : 26, gap = size + 4;
+  me.cards.forEach((c, k) => {
+    const card = CARD_BY_ID[c]; if (!card) return;
+    const cx = W / 2 + (k - (n - 1) / 2) * gap, cy = H - 60;
+    ctx.fillStyle = 'rgba(15,10,25,0.7)'; rrect(cx - size / 2, cy - size / 2, size, size, 6); ctx.fill();
+    ctx.strokeStyle = RARITY[card.rar].color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = `${Math.round(size * 0.56)}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(card.icon, cx, cy + 1);
+  });
+}
+// cards for yourself in the test range, from the side panel
+function testGiveCard(id) {
+  const me = G.players[G.me]; if (G.mode !== 'test' || !me || !CARD_BY_ID[id]) return;
+  const f = me.hp / me.st.maxhp; me.cards.push(id); me.st = computeStats(me.cards, me.build);
+  me.hp = me.st.maxhp * f; me.ammo = me.st.ammo; me.revives = me.st.revives; me.bubble = me.st.bubble;
+}
+function testClearCards() {
+  const me = G.players[G.me]; if (G.mode !== 'test' || !me) return;
+  me.cards = []; me.st = computeStats([], me.build); me.hp = Math.min(me.hp, me.st.maxhp); me.ammo = me.st.ammo; me.revives = me.st.revives; me.bubble = me.st.bubble;
 }
 
 // ---------------------------------------------------------------- game setup
