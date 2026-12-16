@@ -1127,8 +1127,112 @@ function navigate(p, goal, inp) {
 }
 
 // ---------------------------------------------------------------- rendering
+// ---------------------------------------------------------------- art: backdrops and platforms
+// Each arena gets a painted backdrop (sky gradient, a soft light, light shafts, a far skyline and
+// near hills in the map's own colours), drawn once into an offscreen canvas and reused every frame.
+// Dust motes drift in front of it. Platforms are drawn as lit slabs: soft shadow, shaded body,
+// a bright top lip with an accent trim, and seams on long pieces.
+const bgCache = {};
+function seeded(str) { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function mapAccent(m) { return m.accent || (m.accent = lighten(m.bg[1], 0.45)); }
+function backdrop(m) {
+  const k = stageScale * dpr, key = m.name + ':' + Math.round(W * k);
+  if (bgCache[key]) return bgCache[key];
+  const cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+  const g = cv.getContext('2d'); g.scale(k, k);
+  const rnd = seeded(m.name), [c0, c1] = m.bg;
+  // sky
+  let gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, lighten(c0, -0.45)); gr.addColorStop(0.55, c0); gr.addColorStop(1, c1);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  // a big soft light behind the arena
+  const lx = W * (0.3 + rnd() * 0.4), ly = H * (0.22 + rnd() * 0.12);
+  gr = g.createRadialGradient(lx, ly, 0, lx, ly, H * 0.95);
+  gr.addColorStop(0, lighten(c1, 0.35) + '66'); gr.addColorStop(0.35, lighten(c1, 0.15) + '22'); gr.addColorStop(1, c1 + '00');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  // light shafts
+  for (let s = 0; s < 4; s++) {
+    const x = lx + (rnd() - 0.5) * W * 0.9, w = 40 + rnd() * 90, sk = 220 + rnd() * 120;
+    gr = g.createLinearGradient(0, 0, 0, H * 0.9); gr.addColorStop(0, `rgba(255,255,255,${0.05 + rnd() * 0.04})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w + sk, H); g.lineTo(x + sk, H); g.closePath(); g.fill();
+  }
+  // far skyline: blocky towers with a few lit windows
+  const far = lighten(c0, -0.3);
+  for (let x = -20; x < W + 20;) {
+    const w = 40 + rnd() * 80, h = 110 + rnd() * 230, y = H - h;
+    g.globalAlpha = 0.5; g.fillStyle = far; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h + 10, [10, 10, 0, 0]) : g.rect(x, y, w, h + 10); g.fill();
+    g.globalAlpha = 0.18; g.fillStyle = lighten(c1, 0.55);
+    for (let wy = y + 14; wy < H - 20; wy += 22) for (let wx = x + 9; wx < x + w - 12; wx += 16) if (rnd() < 0.18) g.fillRect(wx, wy, 6, 9);
+    x += w + 6 + rnd() * 26;
+  }
+  g.globalAlpha = 1;
+  // near hills
+  const hill = (base, amp, col, alpha) => {
+    g.globalAlpha = alpha; g.fillStyle = col; g.beginPath(); g.moveTo(0, H);
+    const n = 5, ph = rnd() * TAU;
+    for (let i = 0; i <= n * 8; i++) { const x = i / (n * 8) * W; g.lineTo(x, base - Math.sin(i / 8 * 1.3 + ph) * amp - Math.sin(i / 3 + ph * 2) * amp * 0.25); }
+    g.lineTo(W, H); g.closePath(); g.fill(); g.globalAlpha = 1;
+  };
+  hill(H * 0.8, 28, lighten(c0, -0.42), 0.75);
+  hill(H * 0.9, 18, lighten(c0, -0.55), 0.85);
+  // haze toward the floor, and a soft vignette baked in
+  gr = g.createLinearGradient(0, H * 0.55, 0, H); gr.addColorStop(0, c1 + '00'); gr.addColorStop(1, c1 + '88');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  gr = g.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 1.05); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  return (bgCache[key] = cv);
+}
+// a lit slab: used for every solid block and the moving platforms. Each size and colour is painted
+// once into its own small canvas (soft shadows are slow to draw every frame) and then reused.
+const slabCache = {};
+function drawSlab(c, x, y, w, h, base, accent) {
+  const k = Math.max(1, stageScale * dpr), key = Math.round(w) + 'x' + Math.round(h) + base + accent + k.toFixed(2), pad = 32;
+  let cv = slabCache[key];
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = Math.ceil((w + pad * 2) * k); cv.height = Math.ceil((h + pad * 2) * k);
+    const g = cv.getContext('2d'); g.scale(k, k); paintSlab(g, pad, pad, w, h, base, accent);
+    slabCache[key] = cv;
+  }
+  c.drawImage(cv, x - pad, y - pad, cv.width / k, cv.height / k);
+}
+function paintSlab(c, x, y, w, h, base, accent, r = 8) {
+  r = Math.min(r, w / 2, h / 2);
+  c.save();
+  c.shadowColor = 'rgba(5,0,20,0.45)'; c.shadowBlur = 18; c.shadowOffsetY = 9;
+  let gr = c.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, lighten(base, -0.12)); gr.addColorStop(1, lighten(base, -0.42));
+  c.fillStyle = gr; rrectOn(c, x, y, w, h, r); c.fill();
+  c.restore();
+  c.save(); rrectOn(c, x, y, w, h, r); c.clip();
+  const lip = Math.min(11, Math.max(5, h * 0.42));
+  gr = c.createLinearGradient(0, y, 0, y + lip); gr.addColorStop(0, lighten(base, 0.35)); gr.addColorStop(1, base);
+  c.fillStyle = gr; c.fillRect(x, y, w, lip);
+  c.fillStyle = accent; c.globalAlpha = 0.85; c.fillRect(x, y + lip, w, 2); c.globalAlpha = 1; // accent trim
+  c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(x + r * 0.6, y + 1.5, w - r * 1.2, 1.5); // top highlight
+  if (w >= 120 && h >= 18) { // panel seams on long pieces
+    c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 2; c.beginPath();
+    for (let sx = x + 72; sx < x + w - 30; sx += 72) { c.moveTo(sx, y + lip + 4); c.lineTo(sx, y + h - 4); }
+    c.stroke();
+  }
+  if (h > w * 1.5) { c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(x + 3, y + lip, 3, h - lip - 4); } // a lit edge on walls
+  gr = c.createLinearGradient(0, y + h - 8, 0, y + h); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.28)');
+  c.fillStyle = gr; c.fillRect(x, y + h - 8, w, 8);
+  c.restore();
+  c.strokeStyle = 'rgba(10,5,25,0.35)'; c.lineWidth = 1.5; rrectOn(c, x, y, w, h, r); c.stroke();
+}
+function rrectOn(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
+// a soft shadow on whatever is under a player, smaller the higher they are
+function drawContactShadow(p) {
+  const r = p.st.size, fy = p.y + r;
+  let best = Infinity;
+  for (const rc of solids()) if (p.x >= rc[0] - r * 0.5 && p.x <= rc[0] + rc[2] + r * 0.5 && rc[1] >= fy - 6 && rc[1] - fy < best) best = rc[1] - fy;
+  if (best > 420) return;
+  const gy = fy + Math.max(0, best), f = 1 - clamp(best / 420, 0, 1);
+  ctx.fillStyle = `rgba(5,0,20,${0.32 * f})`;
+  ctx.beginPath(); ctx.ellipse(p.x, gy + 1, r * (0.55 + 0.45 * f), r * 0.22 * (0.6 + 0.4 * f), 0, 0, TAU); ctx.fill();
+}
+// dust motes and a few big soft bokeh drifting over the backdrop
 const bgShapes = [];
-for (let k = 0; k < 16; k++) bgShapes.push({ x: rand(0, W), y: rand(0, H), s: rand(30, 140), rot: rand(0, TAU), vr: rand(-0.2, 0.2), vy: rand(-12, -4), type: randi(3), depth: rand(0.2, 0.7), a: rand(0.03, 0.09) });
+for (let k = 0; k < 34; k++) { const big = k < 6; bgShapes.push({ x: rand(0, W), y: rand(0, H), s: big ? rand(40, 110) : rand(1.2, 3.2), vx: rand(-6, 6), vy: big ? rand(-5, -2) : rand(-16, -5), depth: big ? rand(0.2, 0.4) : rand(0.5, 1), a: big ? rand(0.012, 0.025) : rand(0.15, 0.45), tw: rand(0, TAU) }); }
 
 function resize() {
   const vw = innerWidth, vh = innerHeight;
@@ -1149,30 +1253,24 @@ function render(dt) {
   updateCamera(dt);
   const m = G.map;
   // background
-  const gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, m.bg[0]); gr.addColorStop(1, m.bg[1]);
-  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(backdrop(m), 0, 0, W, H);
+  const mote = lighten(m.bg[1], 0.6);
   for (const s of bgShapes) {
-    s.y += s.vy * dt; s.rot += s.vr * dt; if (s.y < -160) { s.y = H + 160; s.x = rand(0, W); }
-    ctx.save(); ctx.translate(s.x + sx * s.depth * 0.5, s.y + sy * s.depth * 0.5); ctx.rotate(s.rot);
-    ctx.globalAlpha = s.a; ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    if (s.type === 0) ctx.arc(0, 0, s.s / 2, 0, TAU);
-    else if (s.type === 1) { ctx.moveTo(0, -s.s / 2); ctx.lineTo(s.s / 2, s.s / 2); ctx.lineTo(-s.s / 2, s.s / 2); ctx.closePath(); }
-    else ctx.rect(-s.s / 2, -s.s / 2, s.s, s.s);
-    ctx.fill(); ctx.restore();
+    s.y += s.vy * dt; s.x += s.vx * dt; s.tw += dt * 2;
+    if (s.y < -120) { s.y = H + 120; s.x = rand(0, W); } if (s.x < -120) s.x = W + 120; else if (s.x > W + 120) s.x = -120;
+    ctx.globalAlpha = s.a * (s.s > 10 ? 1 : 0.6 + 0.4 * Math.sin(s.tw)); ctx.fillStyle = s.s > 10 ? mote : '#ffffff';
+    ctx.beginPath(); ctx.arc(s.x + sx * s.depth * 0.5, s.y + sy * s.depth * 0.5, s.s, 0, TAU); ctx.fill();
   }
   ctx.globalAlpha = 1;
   ctx.save();
   const cam = G.cam;
   ctx.translate(sx + W / 2, sy + H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
-  // dots grid
-  ctx.fillStyle = 'rgba(255,255,255,0.05)';
-  for (let x = 40; x < m.WW; x += 80) for (let y = 40; y < m.WH; y += 80) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
   drawWorldBack();
   drawBlocks();
   drawWorldFront();
   drawBullets();
   for (const p of G.players) if (p.alive && p.aiming && G.phase !== 'pick') drawAimGuide(p);
+  for (const p of G.players) if (p.alive) drawContactShadow(p);
   for (const p of G.players) if (p.alive) drawPlayer(p, dt);
   drawPowers();
   drawParts(dt);
@@ -1203,7 +1301,7 @@ function render(dt) {
   }
   G.hurtVig = Math.max(0, G.hurtVig - dt * 1.8);
   const vg2 = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H);
-  vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,0.45)');
+  vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,0.28)');
   ctx.fillStyle = vg2; ctx.fillRect(0, 0, W, H);
   if (G.flash > 0) { ctx.globalAlpha = G.flash; ctx.fillStyle = G.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; G.flash = Math.max(0, G.flash - dt * 2.5); }
 }
@@ -1239,10 +1337,7 @@ function drawBlocks() {
     const e = easeOutBack(t);
     const [x, y, w, h] = rc, cx = x + w / 2, cy = y + h / 2;
     ctx.save(); ctx.translate(cx, cy + (1 - e) * -60); ctx.scale(e, e); ctx.globalAlpha = Math.min(1, t * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; rrect(-w / 2 + 6, -h / 2 + 8, w, h, 7); ctx.fill();
-    ctx.fillStyle = lighten(m.block, -0.25); rrect(-w / 2, -h / 2, w, h, 7); ctx.fill();
-    ctx.fillStyle = m.block; rrect(-w / 2, -h / 2, w, h - Math.min(8, h * 0.3), 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; rrect(-w / 2 + 4, -h / 2 + 3, w - 8, 4, 2); ctx.fill();
+    drawSlab(ctx, -w / 2, -h / 2, w, h, m.block, mapAccent(m));
     ctx.restore();
   });
 }
@@ -1920,10 +2015,13 @@ function drawPlayer(p, dt) {
   if (tc && p.alive) { // team ring at the feet
     ctx.strokeStyle = tc; ctx.lineWidth = 3; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(p.x, p.y + r + 3, r * 1.05, 5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = tc || 'rgba(0,0,0,0.5)'; rrect(bx - 2, by - 2, bw + 4, 10, 4); ctx.fill();
-  if (tc) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; rrect(bx, by, bw, 6, 3); ctx.fill(); }
-  ctx.fillStyle = '#ffffff'; rrect(bx, by, bw * clamp(p.ghostHp / s.maxhp, 0, 1), 6, 3); ctx.fill();
-  ctx.fillStyle = p.hp < s.maxhp * 0.3 ? '#ff4060' : p.color; rrect(bx, by, bw * clamp(p.hp / s.maxhp, 0, 1), 6, 3); ctx.fill();
+  ctx.fillStyle = tc || 'rgba(10,5,25,0.72)'; rrect(bx - 2, by - 2, bw + 4, 10, 5); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1; ctx.stroke();
+  if (tc) { ctx.fillStyle = 'rgba(10,5,25,0.6)'; rrect(bx, by, bw, 6, 3); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; rrect(bx, by, bw * clamp(p.ghostHp / s.maxhp, 0, 1), 6, 3); ctx.fill();
+  const hpc = p.hp < s.maxhp * 0.3 ? '#ff4060' : p.color, hg = ctx.createLinearGradient(0, by, 0, by + 6);
+  hg.addColorStop(0, lighten(hpc, 0.35)); hg.addColorStop(1, lighten(hpc, -0.1));
+  ctx.fillStyle = hg; rrect(bx, by, bw * clamp(p.hp / s.maxhp, 0, 1), 6, 3); ctx.fill();
   if (p.revives > 0) { ctx.font = `14px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('🔥', bx + bw + 4, by + 8); }
   if (p.pr && p.alive) drawDummyMeter(p, by);
   if (G.players.length > 2 && G.mode !== 'attract') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; outlined(p.name, p.x, by - 26, 14, p.color, 'rgba(20,10,30,0.9)', 4); }
@@ -2002,20 +2100,35 @@ function drawHUD(dt) {
     const N = G.players.length, seg = W / N;
     // duos: teammates sit side by side under their team's name
     const slots = G.teams ? G.players.map(q => q.i).sort((a, b) => G.teams[a] - G.teams[b] || a - b) : G.players.map(q => q.i);
+    // the round number in a pill at the very top
+    if (G.round) {
+      const txt = 'ROUND ' + G.round + (G.mode === 'online' && G.ping ? '  ·  ' + G.ping + ' ms' : '');
+      ctx.font = `14px ${FONT}`; const tw = ctx.measureText(txt).width + 26;
+      ctx.fillStyle = 'rgba(12,8,26,0.7)'; rrect(W / 2 - tw / 2, 6, tw, 22, 11); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.textAlign = 'center'; ctx.fillText(txt, W / 2, 18);
+    }
     if (G.teams) for (const t of [0, 1]) {
       const cx = seg * (2 * t + 1); ctx.textAlign = 'center';
-      ctx.fillStyle = TEAMS[t].color; ctx.globalAlpha = 0.9; rrect(cx - seg * 0.75, 6, seg * 1.5, 4, 2); ctx.fill(); ctx.globalAlpha = 1;
-      outlined(TEAMS[t].name + ' TEAM', cx, 15, 13, TEAMS[t].color);
+      ctx.fillStyle = TEAMS[t].color; ctx.globalAlpha = 0.9; rrect(cx - seg * 0.75, 30, seg * 1.5, 3, 2); ctx.fill(); ctx.globalAlpha = 1;
+      outlined(TEAMS[t].name + ' TEAM', cx, 18, 13, TEAMS[t].color);
     }
+    const DIA = Math.ceil(TUNE.winRounds / 2), R = 9, DG = 23, top = 36;
     G.players.forEach((p, i) => {
       const x0 = seg * (slots.indexOf(i) + 0.5);
       ctx.globalAlpha = p.gone ? 0.3 : 1;
+      // score panel: a dark glass chip with the player's colour along the top
+      const pw = Math.min(seg - 16, Math.max(170, DIA * DG + 34)), px = x0 - pw / 2, ph = 58;
+      ctx.fillStyle = 'rgba(12,8,26,0.62)'; rrect(px, top, pw, ph, 14); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.save(); rrect(px, top, pw, ph, 14); ctx.clip(); ctx.fillStyle = p.color; ctx.fillRect(px, top, pw, 3);
+      const sh = ctx.createLinearGradient(0, top, 0, top + ph); sh.addColorStop(0, lighten(p.color, -0.2) + '30'); sh.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sh; ctx.fillRect(px, top, pw, ph); ctx.restore();
       ctx.textAlign = 'center';
-      outlined(p.name + (isBirdDog(p) ? ' 🌟' : '') + ((G.mode !== 'bot' || G.teams) && i === G.me && p.ctrl === 'human' ? ' (you)' : ''), x0, 36, N > 2 ? 19 : 22, p.color);
+      const you = (G.mode !== 'bot' || G.teams) && i === G.me && p.ctrl === 'human';
+      outlined(p.name + (isBirdDog(p) ? ' 🌟' : '') + (you ? ' (you)' : ''), x0, top + 18, N > 2 ? 17 : 19, lighten(p.color, 0.15), 'rgba(10,5,25,0.85)', 4);
       // round wins to take the match (10 unless tuned): each win fills half a diamond
-      const DIA = Math.ceil(TUNE.winRounds / 2), R = 11;
       for (let k = 0; k < DIA; k++) {
-        const cx = x0 + (k - (DIA - 1) / 2) * 30, cy = 66;
+        const cx = x0 + (k - (DIA - 1) / 2) * DG, cy = top + 41;
         const halves = [2 * k < G.scores[i], 2 * k + 1 < G.scores[i]];
         const ages = [0, 1].map(h => { const at = G.pipAnim[i] && G.pipAnim[i][2 * k + h]; return at ? (now - at) / 1000 : 9; });
         const age = Math.min(halves[0] ? ages[0] : 9, halves[1] ? ages[1] : 9);
@@ -2035,6 +2148,7 @@ function drawHUD(dt) {
         if (age < 0.6) { ctx.globalAlpha = (1 - age / 0.6) * (p.gone ? 0.3 : 1); ctx.strokeStyle = p.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 12 + age * 80, 0, TAU); ctx.stroke(); ctx.globalAlpha = p.gone ? 0.3 : 1; }
       }
       const n = p.cards.length, size = Math.min(30, Math.max(14, (seg - 30) / Math.max(1, n) - 4)), gap = size + 4;
+      if (n) { const tw = n * gap + 10; ctx.fillStyle = 'rgba(12,8,26,0.5)'; rrect(x0 - tw / 2, H - 28 - size / 2 - 6, tw, size + 12, 10); ctx.fill(); }
       p.cards.forEach((c, k) => {
         const card = CARD_BY_ID[c]; if (!card) return;
         const cx = x0 + (k - (n - 1) / 2) * gap, cy = H - 28;
@@ -2044,10 +2158,6 @@ function drawHUD(dt) {
       });
       ctx.globalAlpha = 1;
     });
-    ctx.textAlign = 'center';
-    const pingTxt = G.mode === 'online' && G.ping ? '   ' + G.ping + ' ms' : '';
-    ctx.font = `15px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    if (G.round) ctx.fillText('ROUND ' + G.round + pingTxt, W / 2, 12);
   }
   if (G.mode === 'attract') return;
   // countdown

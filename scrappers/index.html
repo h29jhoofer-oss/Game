@@ -221,7 +221,7 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .joinrow .btn { font-size: 20px; padding: 8px 18px 10px; }
 @keyframes shakeX { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
 .lobby-btns { display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
-.lobby-btns .btn { font-size: 22px; padding: 10px 20px 12px; }
+.lobby-btns .btn { font-size: 19px; padding: 10px 16px 12px; white-space: nowrap; }
 .seat .team { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); font-family: var(--font); font-size: 13px; color: #fff; border-radius: 99px; padding: 1px 10px 2px; text-shadow: 0 1px 0 rgba(0,0,0,.4); animation: pop .3s cubic-bezier(.3,1.6,.5,1); white-space: nowrap; }
 #btnDuoMode { background: #2f2552; color: var(--paper); box-shadow: 0 5px 0 #1a1430; }
 #btnDuoMode.on { background: linear-gradient(90deg, #ff5c6c, #5ca8ff); color: #fff; box-shadow: 0 5px 0 #2a2040; }
@@ -407,6 +407,40 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .sk-float { position: absolute; pointer-events: none; font-family: var(--font); font-size: 24px; color: var(--sun); text-shadow: 0 3px 0 rgba(0,0,0,.4); animation: floatUp .8s ease-out forwards; z-index: 5; }
 @keyframes floatUp { to { transform: translateY(-60px) scale(1.3); opacity: 0; } }
 .seat .bl { font-size: 11px; font-weight: 800; opacity: .85; }
+
+/* ---------- visual polish: one surface style, cleaner controls ---------- */
+:root { --glass: linear-gradient(180deg, rgba(40,31,70,.96), rgba(18,13,34,.97)); --edge: rgba(255,255,255,.10); --lift: inset 0 1px 0 rgba(255,255,255,.09), 0 28px 70px rgba(0,0,0,.55); }
+.profile, .panel, .sk-wrap, .pr-wrap { background: var(--glass); border: 1px solid var(--edge); box-shadow: var(--lift); }
+.profile { transform: none; animation: floaty2 6s ease-in-out infinite; }
+@keyframes floaty2 { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.btn { background-image: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 55%); }
+.btn.ghost { background-image: none; border: 1px solid var(--edge); }
+.btn:hover { transform: translateY(-2px) scale(1.02); }
+button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(255,210,63,.8); outline-offset: 2px; }
+#menu { background: radial-gradient(ellipse 70% 90% at 0% 40%, rgba(9,6,20,.94), rgba(9,6,20,.72) 55%, rgba(9,6,20,.15) 85%), linear-gradient(0deg, rgba(9,6,20,.6), rgba(9,6,20,0) 30%); }
+.tagline { opacity: .92; text-shadow: 0 2px 10px rgba(0,0,0,.5); }
+.diff { background: rgba(10,6,24,.6); border: 1px solid var(--edge); border-radius: 14px; padding: 6px; gap: 4px; margin-top: -6px; backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.diff button { box-shadow: none; background: transparent; padding: 6px 12px 7px; transition: background .15s, color .15s; }
+.diff button:hover { background: rgba(255,255,255,.08); }
+.diff button.on { box-shadow: 0 2px 10px rgba(79,224,192,.35); }
+.diff .sep { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--edge); }
+.diff button.test-open { background: rgba(255,210,63,.14); color: #ffe9a8; }
+.diff button.test-open:hover { background: rgba(255,210,63,.24); }
+#menu { padding: 40px 64px 30px; }
+.tagline { margin: 12px 0 24px; }
+.menu-buttons { gap: 18px; }
+.howto { margin-top: 18px; }
+.howto { background: rgba(10,6,24,.55); border: 1px solid var(--edge); border-radius: 14px; padding: 10px 16px; opacity: 1; color: rgba(255,247,234,.82); backdrop-filter: blur(6px); max-width: 780px; line-height: 1.7; font-size: 13.5px; }
+.howto kbd { border-bottom-width: 2px; color: #fff; }
+.joinrow input { background: rgba(10,6,24,.55); }
+#ingame button { background: rgba(10,6,24,.55); border: 1px solid var(--edge); backdrop-filter: blur(6px); }
+#toast { background: var(--glass); color: var(--paper); border: 1px solid var(--edge); }
+.lvl { box-shadow: 0 2px 8px rgba(255,210,63,.35); }
+.xpbar { box-shadow: inset 0 1px 2px rgba(0,0,0,.4); }
+#testbar button, #testbar select { backdrop-filter: blur(6px); }
+.card:not(.r3) .face { background: radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--rc) 24%, transparent), transparent 52%), linear-gradient(172deg, #30254f, #1a1430 72%); border-width: 3px; box-shadow: 0 16px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(0,0,0,.25); }
+.cstats li { border: 1px solid rgba(255,255,255,.05); }
+.ic { filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
 </style>
 </head>
 <body>
@@ -529,8 +563,8 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 <script src="tune.js?v=1c64444bc4"></script>
 <script src="relay.js?v=5a18749f58"></script>
 <script src="net.js?v=5e3491ee7b"></script>
-<script src="game.js?v=020af6210f"></script>
-<script src="world.js?v=de71034d56"></script>
+<script src="game.js?v=e45374c791"></script>
+<script src="world.js?v=f5c4589e34"></script>
 <script src="ui.js?v=f644645ea4"></script>
 </body>
 </html>
