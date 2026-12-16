@@ -257,20 +257,20 @@ const CLASSES = [
   },
   {
     id: 'med', name: 'Medic', icon: '🩺', color: '#ff7a9e', tag: 'Keeps going. And going.',
-    pros: ['+4 HP per second', 'Blocking heals 10 HP'], cons: ['-15% damage'],
-    base: s => { s.regen += 4; s.blockHeal += 10; s.dmg *= 0.85; },
+    pros: ['+2 HP per second', 'Blocking heals 6 HP'], cons: ['-15% damage'],
+    base: s => { s.regen += 2; s.blockHeal += 6; s.dmg *= 0.85; },
     nodes: [
       { id: 'm_vital', name: 'Vitality', icon: '❤️', max: 3, desc: '+8% HP', fx: (s, r) => { s.maxhp *= 1 + 0.08 * r; } },
-      { id: 'm_regen', name: 'Recovery', icon: '💚', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+      { id: 'm_regen', name: 'Recovery', icon: '💚', max: 3, desc: '+1 HP per second', fx: (s, r) => { s.regen += 1 * r; } },
       { id: 'm_dose', name: 'Dosage', icon: '💉', max: 3, desc: '+6% damage', fx: (s, r) => { s.dmg *= 1 + 0.06 * r; } },
       { id: 'm_brisk', name: 'Bedside Hustle', icon: '👟', max: 3, desc: '+5% move speed', fx: (s, r) => { s.speed *= 1 + 0.05 * r; } },
     ],
     subs: [
       {
         id: 'field', name: 'Field Medic', icon: '⛑️', tag: 'Walk it off.',
-        sig: { name: 'Triage', desc: '+8 HP per second', fx: s => { s.regen += 8; } },
+        sig: { name: 'Triage', desc: '+4 HP per second', fx: s => { s.regen += 4; } },
         nodes: [
-          { id: 'fi_kit', name: 'First Aid', icon: '🩹', max: 3, desc: 'Blocking heals 10 HP', fx: (s, r) => { s.blockHeal += 10 * r; } },
+          { id: 'fi_kit', name: 'First Aid', icon: '🩹', max: 3, desc: 'Blocking heals 5 HP', fx: (s, r) => { s.blockHeal += 5 * r; } },
           { id: 'fi_tough', name: 'Tough Love', icon: '🫀', max: 3, desc: 'Take 4% less damage', fx: (s, r) => { s.armor += 0.04 * r; } },
           { id: 'fi_adren', name: 'Epinephrine', icon: '💓', max: 3, desc: 'Up to +15% speed when hurt', fx: (s, r) => { s.adren += 0.15 * r; } },
         ],
@@ -286,10 +286,10 @@ const CLASSES = [
       },
       {
         id: 'hemo', name: 'Hemomancer', icon: '🩸', tag: 'Your blood, my business.',
-        sig: { name: 'Transfusion', desc: 'Heal 25% of damage dealt; knockouts heal 30 HP', fx: s => { s.lifesteal += 0.25; s.killHeal += 30; } },
+        sig: { name: 'Transfusion', desc: 'Heal 15% of damage dealt; knockouts heal 20 HP', fx: s => { s.lifesteal += 0.15; s.killHeal += 20; } },
         nodes: [
-          { id: 'he_draw', name: 'Blood Draw', icon: '💉', max: 3, desc: 'Heal 8% more of your damage', fx: (s, r) => { s.lifesteal += 0.08 * r; } },
-          { id: 'he_feast', name: 'Feast', icon: '🍷', max: 3, desc: 'Knockouts heal 20 more HP', fx: (s, r) => { s.killHeal += 20 * r; } },
+          { id: 'he_draw', name: 'Blood Draw', icon: '💉', max: 3, desc: 'Heal 5% more of your damage', fx: (s, r) => { s.lifesteal += 0.05 * r; } },
+          { id: 'he_feast', name: 'Feast', icon: '🍷', max: 3, desc: 'Knockouts heal 10 more HP', fx: (s, r) => { s.killHeal += 10 * r; } },
           { id: 'he_thirst', name: 'Thirst', icon: '😈', max: 3, desc: 'Up to +12% damage when hurt', fx: (s, r) => { s.rage += 0.12 * r; } },
         ],
       },
@@ -299,7 +299,7 @@ const CLASSES = [
         nodes: [
           { id: 'an_wing', name: 'Light Wings', icon: '🪶', max: 3, desc: '-8% gravity', fx: (s, r) => { s.pgrav *= 1 - 0.08 * r; } },
           { id: 'an_grace', name: 'Grace', icon: '🫧', max: 1, desc: 'A bubble shield eats the first hit each round', fx: s => { s.bubble += 1; } },
-          { id: 'an_halo', name: 'Halo', icon: '✨', max: 2, desc: '+1.5 HP per second', fx: (s, r) => { s.regen += 1.5 * r; } },
+          { id: 'an_halo', name: 'Halo', icon: '✨', max: 2, desc: '+0.75 HP per second', fx: (s, r) => { s.regen += 0.75 * r; } },
         ],
       },
     ],
@@ -562,25 +562,25 @@ const MORE_SUBS = {
       sig: { name: 'Scalpel', desc: '+15% crit chance; +15% damage to enemies under 35% HP', fx: s => { s.crit += 0.15; s.execute += 0.15; } },
       nodes: [
         { id: 'sg_steady', name: 'Steady Hands', icon: '✋', max: 3, desc: '+5% damage', fx: (s, r) => { s.dmg *= 1 + 0.05 * r; } },
-        { id: 'sg_suture', name: 'Suture', icon: '🧵', max: 3, desc: '+2 HP per second', fx: (s, r) => { s.regen += 2 * r; } },
+        { id: 'sg_suture', name: 'Suture', icon: '🧵', max: 3, desc: '+1 HP per second', fx: (s, r) => { s.regen += 1 * r; } },
         { id: 'sg_mask', name: 'Mask', icon: '😷', max: 2, desc: '+4% dodge', fx: (s, r) => { s.dodge += 0.04 * r; } },
       ] },
     { id: 'herb', name: 'Herbalist', icon: '🌿', tag: 'Nature heals.', look: { k: 'crown', c: '#4a8a3a' },
-      sig: { name: 'Bloom', desc: '+6 HP per second; -10% damage', fx: s => { s.regen += 6; s.dmg *= 0.9; } },
+      sig: { name: 'Bloom', desc: '+3 HP per second; -10% damage', fx: s => { s.regen += 3; s.dmg *= 0.9; } },
       nodes: [
         { id: 'hb_root', name: 'Roots', icon: '🌱', max: 3, desc: '+5% HP', fx: (s, r) => { s.maxhp *= 1 + 0.05 * r; } },
         { id: 'hb_thorn', name: 'Bramble', icon: '🌹', max: 3, desc: 'Anyone who shoots you takes 4 damage', fx: (s, r) => { s.thorns += 4 * r; } },
-        { id: 'hb_tea', name: 'Tea', icon: '🍵', max: 2, desc: 'Blocking heals 8 HP', fx: (s, r) => { s.blockHeal += 8 * r; } },
+        { id: 'hb_tea', name: 'Tea', icon: '🍵', max: 2, desc: 'Blocking heals 4 HP', fx: (s, r) => { s.blockHeal += 4 * r; } },
       ] },
     { id: 'pharm', name: 'Pharmacist', icon: '💊', tag: 'Take two of these.', look: { k: 'sash', c: '#ffffff' },
-      sig: { name: 'Adrenaline Shot', desc: 'Up to +40% speed when hurt; blocking heals 12 HP', fx: s => { s.adren += 0.4; s.blockHeal += 12; } },
+      sig: { name: 'Adrenaline Shot', desc: 'Up to +40% speed when hurt; blocking heals 6 HP', fx: s => { s.adren += 0.4; s.blockHeal += 6; } },
       nodes: [
         { id: 'pm_dose', name: 'Dose', icon: '💉', max: 3, desc: '+5% fire rate', fx: (s, r) => { s.rate *= 1 - 0.05 * r; } },
         { id: 'pm_pill', name: 'Pills', icon: '💊', max: 3, desc: '+5% HP', fx: (s, r) => { s.maxhp *= 1 + 0.05 * r; } },
         { id: 'pm_rush', name: 'Rush', icon: '⚡', max: 3, desc: 'Up to +10% speed when hurt', fx: (s, r) => { s.adren += 0.1 * r; } },
       ] },
     { id: 'necro', name: 'Necromancer', icon: '💀', tag: 'Death is a revolving door.', look: { k: 'horns', c: '#2a2440' },
-      sig: { name: 'Soul Harvest', desc: 'Knockouts heal 40 HP; heal 10% of the damage you deal', fx: s => { s.killHeal += 40; s.lifesteal += 0.1; } },
+      sig: { name: 'Soul Harvest', desc: 'Knockouts heal 25 HP; heal 6% of the damage you deal', fx: s => { s.killHeal += 25; s.lifesteal += 0.06; } },
       nodes: [
         { id: 'ne_bone', name: 'Bone Armor', icon: '🦴', max: 3, desc: 'Take 3% less damage', fx: (s, r) => { s.armor += 0.03 * r; } },
         { id: 'ne_curse', name: 'Curse', icon: '🕯️', max: 3, desc: 'Hits poison: +8%', fx: (s, r) => { s.poison += 0.08 * r; } },

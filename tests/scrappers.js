@@ -130,6 +130,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await sk.evaluate(`document.querySelector('.sk-node.can[data-node="be_rage"]')?.click()`);
   check('the Bruiser is slower, with big soft high-knockback shots, low regen and a faster block', await sk.evaluate(`(()=>{ const b = computeStats([], { c: 'bru', s: '', n: {} }), z = computeStats([]);
     return Math.abs(b.speed - z.speed * 0.76) < 0.01 && Math.abs(b.dmg - z.dmg * 0.75 * 0.85) < 0.01 && Math.abs(b.bsize - z.bsize * 1.6) < 0.01 && Math.abs(b.knock - z.knock * 1.6) < 0.01 && b.blockCd === z.blockCd - 1 && computeStats([], { c: 'bru', s: '', n: { b_wind: 3 } }).regen === 1.5 && computeStats([], { c: 'bru', s: 'brawl', n: {} }).ram === 15 && computeStats([], { c: 'gun', s: '', n: {} }).power === 1 && computeStats([], { c: 'arc', s: '', n: {} }).maxhp === 100; })()`));
+  check('Medic healing is cut roughly in half', await sk.evaluate(`(()=>{ const m = (s, n) => computeStats([], { c: 'med', s, n });
+    const base = m('', {}), field = m('field', { m_regen: 3, fi_kit: 3 }), hemo = m('hemo', { he_draw: 3, he_feast: 3 });
+    return base.regen === 2 && base.blockHeal === 6 && field.regen === 2 + 3 + 4 && field.blockHeal === 6 + 15 && Math.abs(hemo.lifesteal - 0.3) < 1e-9 && hemo.killHeal === 50; })()`));
   check("Guardian's Shield Burst blasts nearby enemies", await sk.evaluate(`(()=>{
     const st = computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1 } }), st0 = computeStats([], { c: 'bru', s: 'guard', n: {} });
     return st.blockBlast === 3 && st.blockCd >= 5 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 1, gu_quick: 3 } }).blockCd >= 5 && st0.blockBlast === 0 && computeStats([], { c: 'bru', s: 'guard', n: { gu_burst: 2 } }).blockBlast === 6 && 40 < 50; })()`));
