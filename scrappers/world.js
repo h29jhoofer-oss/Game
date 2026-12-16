@@ -456,11 +456,9 @@ function drawWorldFront() {
   // moving platforms: a block with glowing hazard stripes
   for (const mv of G.movers) {
     const [x, y, w, h] = mv.rc;
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; rrect(x + 5, y + 7, w, h, 7); ctx.fill();
-    ctx.fillStyle = lighten(blk, -0.3); rrect(x, y, w, h, 7); ctx.fill();
-    ctx.save(); rrect(x, y, w, h - 5, 7); ctx.clip();
-    ctx.fillStyle = blk; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = 'rgba(255,190,60,0.55)';
+    drawSlab(ctx, x, y, w, h, blk, '#ffc845');
+    ctx.save(); rrect(x, y + Math.min(11, Math.max(5, h * 0.42)) + 2, w, h, 7); ctx.clip();
+    ctx.fillStyle = 'rgba(255,190,60,0.42)';
     const off = (G.time * 40) % 24;
     for (let sx = x - 24 + off; sx < x + w + 24; sx += 24) { ctx.beginPath(); ctx.moveTo(sx, y + h); ctx.lineTo(sx + 10, y + h); ctx.lineTo(sx + 22, y); ctx.lineTo(sx + 12, y); ctx.closePath(); ctx.fill(); }
     ctx.restore();
