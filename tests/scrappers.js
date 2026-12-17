@@ -169,7 +169,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const gain = await sk.evaluate(`UI.prof().sp + buildSpent(UI.prof().build)`);
   check('the Prestige button shows how many points it would cash in', await sk.evaluate(`document.getElementById('skPrestige').textContent.includes('+${gain}')`));
   await sk.evaluate(`document.getElementById('skPrestige').click()`);
-  check('prestige turns every skill point into permanent base stats and resets the tree', await until(sk, `UI.prof().prest === 5 + ${gain} && UI.prof().sp === 0 && UI.prof().build === null`)
+  check('prestige turns every skill point into permanent base stats, resets the tree and the level', await until(sk, `UI.prof().prest === 5 + ${gain} && UI.prof().sp === 0 && UI.prof().build === null && UI.prof().lvl === 1 && UI.prof().xp === 0 && document.getElementById('lvl').textContent === 'LV 1'`)
     && await sk.evaluate(`(()=>{ const pp = UI.prof().prest, z = computeStats([]), s = computeStats([], null, pp);
       return s.maxhp === Math.round(100 * (1 + pp * TUNE.prestHp)) && Math.abs(s.dmg - z.dmg * (1 + pp * TUNE.prestDmg)) < 1e-9 && s.speed > z.speed
         && computeStats([], null, 1e6).maxhp === Math.round(100 * (1 + TUNE.prestCap * TUNE.prestHp))

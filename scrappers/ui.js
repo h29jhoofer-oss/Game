@@ -743,8 +743,8 @@ const UI = (() => {
     const n = prestigeGain();
     if (!n) { toast('No skill points to prestige yet'); return; }
     const after = prestigeBonus((prof.prest || 0) + n);
-    if (!confirm(`Prestige?\n\nAll ${n} of your skill points (spent and unspent) turn into ${n} prestige points, and your skill tree resets to nothing.\n\nYour permanent bonus becomes +${pct1(after.hp)} HP, +${pct1(after.dmg)} damage and +${pct1(after.speed)} speed.`)) return;
-    prof.prest = (prof.prest || 0) + n; prof.sp = 0; prof.build = null; save();
+    if (!confirm(`Prestige?\n\nAll ${n} of your skill points (spent and unspent) turn into ${n} prestige points. Your skill tree resets and you go back to level 1.\n\nYour permanent bonus becomes +${pct1(after.hp)} HP, +${pct1(after.dmg)} damage and +${pct1(after.speed)} speed.`)) return;
+    prof.prest = (prof.prest || 0) + n; prof.sp = 0; prof.build = null; prof.lvl = 1; prof.xp = 0; save();
     SFX.levelUp(); toast('⭐ Prestige ' + prof.prest + '!'); renderSkills(); setPts(true); refreshProfile();
   }
   // your blob wearing each class (class cards) or your current build (tree)
