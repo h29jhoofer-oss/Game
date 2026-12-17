@@ -135,9 +135,10 @@ window.G = G;
 
 function makePlayer(i, prof, ctrl) {
   const build = typeof cleanBuild === 'function' ? cleanBuild(prof.sk) : null;
-  const st = computeStats([], build);
+  const pp = Math.max(0, Math.min(TUNE.prestCap, +prof.pp || 0)) | 0;
+  const st = computeStats([], build, pp);
   return {
-    i, build, name: prof.name || ('P' + (i + 1)), color: prof.color || '#ff8a3d', hat: prof.hat || 'none', ctrl,
+    i, build, pp, name: prof.name || ('P' + (i + 1)), color: prof.color || '#ff8a3d', hat: prof.hat || 'none', ctrl,
     cards: [], st, x: W / 2, y: H / 2, vx: 0, vy: 0, hp: st.maxhp, alive: true, aim: i ? Math.PI : 0,
     grounded: false, coyote: 0, wall: 0, airJumps: 0, jumpBuf: 0, landVy: 0,
     ammo: st.ammo, reloadT: 0, fireCd: 0, idleFire: 0, burstQ: 0, burstT: 0,
@@ -291,7 +292,7 @@ function glow(color) {
 
 // ---------------------------------------------------------------- round flow (host runs, all apply)
 // owner: 0 = host's human, 1..3 = guest peer ids, 'b' = a bot run by the host. bl = bot level.
-function profileOf(p) { return { name: p.name, color: p.color, hat: p.hat, owner: p.owner, bl: p.botLevel, sk: p.build, tm: G.teams ? G.teams[p.i] : undefined }; }
+function profileOf(p) { return { name: p.name, color: p.color, hat: p.hat, owner: p.owner, bl: p.botLevel, sk: p.build, pp: p.pp || 0, tm: G.teams ? G.teams[p.i] : undefined }; }
 // teams from the players' profiles: only a 2 + 2 split counts, anything else is free-for-all
 function teamsFrom(profiles) {
   const tm = profiles.map(pr => pr.tm);
@@ -419,7 +420,7 @@ function handleFlow(m) {
     case 'grant': {
       const p = G.players[m.who]; if (!p) break;
       if (G.pending) G.pending.delete(m.who);
-      p.cards.push(m.c); p.st = computeStats(p.cards, p.build);
+      p.cards.push(m.c); p.st = computeStats(p.cards, p.build, p.pp);
       if (G.mode !== 'attract') UI.onGrant(m.who, m.c);
       break;
     }
@@ -447,7 +448,7 @@ function beginRound(mi, n) {
   resetWorld();
   G.wipeColor = G.map.bg[1]; G.banner = null; G.ko = 0; G.countdownSaid = -1; G.timeScale = 1; G.slowT = 0; G.zoomT = 0;
   G.players.forEach((p, i) => {
-    p.st = computeStats(p.cards, p.build); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
+    p.st = computeStats(p.cards, p.build, p.pp); p.alive = !p.gone; p.hp = p.st.maxhp; p.ghostHp = p.hp; p.hpShown = p.hp; p.hpAcc = 0;
     p.ammo = p.st.ammo; p.reloadT = 0; p.fireCd = 0; p.burstQ = 0; p.blockCd = p.st.blockBlast > 0 || p.st.meleeKb > 0 ? p.st.blockCd : 0; p.blockT = 0; // Shield Burst starts the round charging
     p.poisonT = 0; p.slowT = 0; p.revives = p.st.revives; p.stunT = 0; p.bubble = p.st.bubble; p.stunFx = 0;
     p.lastHurtBy = -1; p.standOn = null; p.flyFuel = undefined; p.flying = false; p.hazT = 0; p.ramT = 0; p.droneCd = 0.6;
@@ -2303,7 +2304,7 @@ const spawnDummy = () => spawnPracticeBot();
 function resetPracticeBot(p) {
   const lo = p.lo;
   p.cards = (lo.cards || []).filter(id => CARD_BY_ID[id]);
-  p.st = computeStats(p.cards, p.build);
+  p.st = computeStats(p.cards, p.build, p.pp);
   if (lo.hp > 0) p.st.maxhp = lo.hp;
   const [x, y] = G.prSpots[p.spot];
   p.x = x; p.y = y - p.st.size; p.vx = p.vy = 0; p.alive = true; p.hp = p.st.maxhp; p.ghostHp = p.hpShown = p.hp; p.hpAcc = 0;
@@ -2332,7 +2333,7 @@ function testTick(p, dt) {
     if (p.deadT > (p.pr ? 1.2 : 1)) {
       if (p.pr) resetPracticeBot(p);
       else {
-        p.st = computeStats(p.cards, p.build); p.alive = true; p.hp = p.ghostHp = p.hpShown = p.st.maxhp; p.ammo = p.st.ammo; p.poisonT = p.slowT = p.stunT = 0;
+        p.st = computeStats(p.cards, p.build, p.pp); p.alive = true; p.hp = p.ghostHp = p.hpShown = p.st.maxhp; p.ammo = p.st.ammo; p.poisonT = p.slowT = p.stunT = 0;
         p.revives = p.st.revives; p.bubble = p.st.bubble; p.deadT = 0; const [sx, sy] = G.map.spawn[0]; p.x = sx; p.y = sy - p.st.size; p.vx = p.vy = 0;
       }
       p.spawnT = 0; ring(p.x, p.y, 10, 90, '#ffffff', 0.4, 4);
@@ -2367,12 +2368,12 @@ function drawTestHUD() {
 // cards for yourself, from the side panel
 function testGiveCard(id) {
   const me = G.players[G.me]; if (G.mode !== 'test' || !me || !CARD_BY_ID[id]) return;
-  const f = me.hp / me.st.maxhp; me.cards.push(id); me.st = computeStats(me.cards, me.build);
+  const f = me.hp / me.st.maxhp; me.cards.push(id); me.st = computeStats(me.cards, me.build, me.pp);
   me.hp = me.st.maxhp * f; me.ammo = me.st.ammo; me.revives = me.st.revives; me.bubble = me.st.bubble;
 }
 function testClearCards() {
   const me = G.players[G.me]; if (G.mode !== 'test' || !me) return;
-  me.cards = []; me.st = computeStats([], me.build); me.hp = Math.min(me.hp, me.st.maxhp); me.ammo = me.st.ammo; me.revives = me.st.revives; me.bubble = me.st.bubble;
+  me.cards = []; me.st = computeStats([], me.build, me.pp); me.hp = Math.min(me.hp, me.st.maxhp); me.ammo = me.st.ammo; me.revives = me.st.revives; me.bubble = me.st.bubble;
 }
 
 // ---------------------------------------------------------------- game setup

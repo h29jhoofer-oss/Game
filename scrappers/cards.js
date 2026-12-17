@@ -7,6 +7,7 @@ const TUNE = {
   homingTurn: 4.5, ghostWall: 0.5,
   burstMinCd: 5, meleeMinCd: 5, burstRadius: 250, burstKnock: 1150, novaDmg: 50, novaRadius: 320, novaHeal: 25, shockDmg: 30, shockRadius: 170,
   spikeDmg: 22, flailDmg: 26, sawDmg: 24, laserDmg: 20, crusherDmg: 34, jetDmg: 18, lavaDmg: 30, lavaBounce: 1250, trapCooldown: 0.55, dummyHp: 300,
+  prestHp: 0.005, prestDmg: 0.004, prestSpeed: 0.0015, prestCap: 200,
 };
 const BASE_STATS = {
   maxhp: 100, speed: 430, jump: 1000, airJumps: 0, size: 20, pgrav: 1,
@@ -134,8 +135,14 @@ const RARITY = [
 ];
 
 // build: the player's skill tree (skills.js), applied before the cards
-function computeStats(cardIds, build) {
+// pp = prestige points: every skill point ever cashed in by the Prestige button adds a little base HP, damage and speed.
+function prestigeBonus(pp) {
+  const n = Math.max(0, Math.min(TUNE.prestCap, +pp || 0));
+  return { hp: n * TUNE.prestHp, dmg: n * TUNE.prestDmg, speed: n * TUNE.prestSpeed };
+}
+function computeStats(cardIds, build, pp) {
   const s = { ...BASE_STATS };
+  if (pp > 0) { const b = prestigeBonus(pp); s.maxhp *= 1 + b.hp; s.dmg *= 1 + b.dmg; s.speed *= 1 + b.speed; }
   if (build && typeof applyBuild === 'function') applyBuild(s, build);
   for (const id of cardIds) { const c = CARD_BY_ID[id]; if (c) c.fx(s); }
   s.rate = Math.max(0.05, s.rate);

@@ -36,7 +36,7 @@ const UI = (() => {
   }
   function save() { localStorage.setItem('scr_profile', JSON.stringify(prof)); }
   const unlocked = h => (HATS.find(x => x[0] === h) || [0, 0, 99])[2] <= prof.lvl;
-  const myProfile = () => ({ name: prof.name, color: prof.color, hat: unlocked(prof.hat) ? prof.hat : 'none', lvl: prof.lvl, sk: prof.build });
+  const myProfile = () => ({ name: prof.name, color: prof.color, hat: unlocked(prof.hat) ? prof.hat : 'none', lvl: prof.lvl, sk: prof.build, pp: prof.prest || 0 });
   const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function toast(msg, ms = 2600) {
@@ -94,6 +94,7 @@ const UI = (() => {
     $('btnSkills').onclick = () => { SFX.init(); SFX.click(); openSkills(); };
     $('skClose').onclick = () => { SFX.click(); show('menu'); refreshProfile(); };
     $('skReset').onclick = resetTree;
+    $('skPrestige').onclick = prestige;
     // join a room someone else made: type its code, or paste the whole link
     const tryJoin = () => {
       const raw = $('joinCode').value.trim(), m = raw.match(/join=([A-Za-z0-9]+)/);
@@ -136,7 +137,7 @@ const UI = (() => {
     $('diff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.duo !== undefined ? duos && botCount === 3 : b.dataset.d !== undefined ? +b.dataset.d === botLevel : +b.dataset.n === botCount));
     $('stWins').textContent = prof.wins; $('stStreak').textContent = prof.streak; $('stBest').textContent = prof.best;
     $('skBadge').textContent = prof.sp; $('skBadge').classList.toggle('hidden', !prof.sp);
-    $('skCls').textContent = prof.build ? buildLabel(prof.build) : 'pick a class!';
+    $('skCls').textContent = (prof.prest ? '⭐' + prof.prest + ' ' : '') + (prof.build ? buildLabel(prof.build) : 'pick a class!');
   }
   let previewBounce = 0, lastMX = 0, lastMY = 0;
   addEventListener('mousemove', e => { lastMX = e.clientX; lastMY = e.clientY; });
@@ -405,7 +406,7 @@ const UI = (() => {
     if (seats.length < 2) return;
     show('game');
     const tms = seatTeams();
-    startGame('online', { role: 'host', myId: 0, players: seats.map((s, k) => ({ name: s.name, color: s.color, hat: s.hat, owner: s.owner, bl: s.bl, sk: s.sk, tm: tms ? tms[k] : undefined })) });
+    startGame('online', { role: 'host', myId: 0, players: seats.map((s, k) => ({ name: s.name, color: s.color, hat: s.hat, owner: s.owner, bl: s.bl, sk: s.sk, pp: s.pp, tm: tms ? tms[k] : undefined })) });
   }
   // guest: the host started a match
   function enterMatch() {
@@ -613,7 +614,7 @@ const UI = (() => {
   // ------------------------------------------------ skill tree
   function openSkills() { show('skills'); renderSkills(); }
   function setPts(bump) {
-    $('skPts').textContent = prof.sp;
+    $('skPts').textContent = prof.sp; syncPrestigeBtn();
     if (bump) { const b = $('skPts'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
     const m = Math.min(STREAK_CAP, Math.max(1, prof.streak + 1));
     $('skMult').innerHTML = `Level up to earn points. Your <b>win streak</b> multiplies them (up to <span class="x">×${STREAK_CAP}</span>).<br>` +
@@ -643,7 +644,7 @@ const UI = (() => {
         el.onmouseenter = () => SFX.hover();
         el.onclick = () => { prof.build = { c: el.dataset.cls, s: '', n: {} }; save(); SFX.levelUp(); toast(CLASS_BY_ID[el.dataset.cls].icon + ' You are now a ' + CLASS_BY_ID[el.dataset.cls].name + '!'); renderSkills(); };
       });
-      $('skStats').innerHTML = '';
+      $('skStats').innerHTML = prestigeLine();
       $('skReset').classList.add('hidden');
       return;
     }
@@ -704,7 +705,7 @@ const UI = (() => {
   }
   // what the build does to your stats, compared with no build
   function renderSkillStats() {
-    const s0 = computeStats([]), s1 = computeStats([], prof.build);
+    const s0 = computeStats([]), s1 = computeStats([], prof.build, prof.prest || 0);
     const row = (label, a, b2, fmt, higherBetter = true) => {
       if (Math.abs(a - b2) < 1e-6) return `<span>${label} ${fmt(b2)}</span>`;
       const good = (b2 > a) === higherBetter;
@@ -722,7 +723,29 @@ const UI = (() => {
     if (s1.poison > s0.poison) parts.push(`<span class="up">Poison ${pct(s1.poison)} ▲</span>`);
     if (s1.slow > s0.slow) parts.push(`<span class="up">Slow ${pct(s1.slow)} ▲</span>`);
     for (const [l, k] of [['Reflect', 'reflect'], ['Blink', 'blink'], ['Shockwave', 'shock'], ['Ghost rounds', 'ghost'], ['Drone', 'drone'], ['Dash', 'dash']]) if (s1[k] && !s0[k]) parts.push(`<span class="up">${l} ✓</span>`);
-    $('skStats').innerHTML = parts.join('');
+    $('skStats').innerHTML = prestigeLine() + parts.join('');
+  }
+  // ------------------------------------------------ prestige
+  // Cash in every skill point (unspent + spent in the tree) for permanent base stats. The tree resets.
+  const pct1 = v => (Math.round(v * 1000) / 10) + '%';
+  function prestigeLine() {
+    const pp = prof.prest || 0; if (!pp) return '';
+    const b = prestigeBonus(pp);
+    return `<span class="up pr">⭐ Prestige ${pp}${pp > TUNE.prestCap ? ' (max ' + TUNE.prestCap + ' count)' : ''}: +${pct1(b.hp)} HP · +${pct1(b.dmg)} damage · +${pct1(b.speed)} speed</span>`;
+  }
+  function prestigeGain() { return (prof.sp || 0) + buildSpent(prof.build); }
+  function syncPrestigeBtn() {
+    const n = prestigeGain(), el = $('skPrestige');
+    el.textContent = '⭐ Prestige' + (n ? ' +' + n : '');
+    el.disabled = !n; el.classList.toggle('off', !n);
+  }
+  function prestige() {
+    const n = prestigeGain();
+    if (!n) { toast('No skill points to prestige yet'); return; }
+    const after = prestigeBonus((prof.prest || 0) + n);
+    if (!confirm(`Prestige?\n\nAll ${n} of your skill points (spent and unspent) turn into ${n} prestige points, and your skill tree resets to nothing.\n\nYour permanent bonus becomes +${pct1(after.hp)} HP, +${pct1(after.dmg)} damage and +${pct1(after.speed)} speed.`)) return;
+    prof.prest = (prof.prest || 0) + n; prof.sp = 0; prof.build = null; save();
+    SFX.levelUp(); toast('⭐ Prestige ' + prof.prest + '!'); renderSkills(); setPts(true); refreshProfile();
   }
   // your blob wearing each class (class cards) or your current build (tree)
   function drawSkillAvatars(t) {
@@ -764,5 +787,5 @@ const UI = (() => {
     const loop = t => { drawPreview(t / 1000); drawSkillAvatars(t / 1000); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
-  return { init, showPick, onGrant, remoteHover, hideCards, showResults, hideResults, onNet, enterMatch, toast, get screen() { return screen; }, prof: () => prof };
+  return { init, showPick, onGrant, remoteHover, hideCards, showResults, hideResults, onNet, enterMatch, toast, openSkills, get screen() { return screen; }, prof: () => prof };
 })();
