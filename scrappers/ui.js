@@ -27,6 +27,8 @@ const UI = (() => {
     const out = Object.assign({ name: NAMES[randi(NAMES.length)] + randi(100), color: COLORS[0], hat: 'none', xp: 0, lvl: 1, wins: 0, losses: 0, streak: 0, best: 0 }, p || {});
     // skill points arrived after some people had already levelled up: give them 1 per level so far
     if (out.sp === undefined) { out.sp = out.lvl - 1; out.build = null; }
+    // prestige used to keep your level: anyone who prestiged back then goes back to level 1 once
+    if (out.prest > 0 && !out.prLvl) { out.lvl = 1; out.xp = 0; out.prLvl = 1; }
     // builds over the subclass limit (or with old skills) lose the extras: hand those points back once
     const raw = out.build, clean = cleanBuild(raw);
     const back = raw && clean ? buildSpent(raw) - buildSpent(clean) : 0;
@@ -744,7 +746,7 @@ const UI = (() => {
     if (!n) { toast('No skill points to prestige yet'); return; }
     const after = prestigeBonus((prof.prest || 0) + n);
     if (!confirm(`Prestige?\n\nAll ${n} of your skill points (spent and unspent) turn into ${n} prestige points. Your skill tree resets and you go back to level 1.\n\nYour permanent bonus becomes +${pct1(after.hp)} HP, +${pct1(after.dmg)} damage and +${pct1(after.speed)} speed.`)) return;
-    prof.prest = (prof.prest || 0) + n; prof.sp = 0; prof.build = null; prof.lvl = 1; prof.xp = 0; save();
+    prof.prest = (prof.prest || 0) + n; prof.sp = 0; prof.build = null; prof.lvl = 1; prof.xp = 0; prof.prLvl = 1; save();
     SFX.levelUp(); toast('⭐ Prestige ' + prof.prest + '!'); renderSkills(); setPts(true); refreshProfile();
   }
   // your blob wearing each class (class cards) or your current build (tree)

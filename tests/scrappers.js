@@ -176,6 +176,13 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
         && document.getElementById('skPrestige').disabled && document.getElementById('skStats').textContent.includes('Prestige ' + pp)
         && makePlayer(0, { sk: null, pp }, 'human').st.maxhp === s.maxhp && makePlayer(1, { sk: null }, 'bot').st.maxhp === 100
         && profileOf(makePlayer(0, { sk: null, pp }, 'human')).pp === pp; })()`));
+  const octx = await browser.newContext();
+  await octx.addInitScript(() => { if (!sessionStorage.s) { sessionStorage.s = 1; localStorage.setItem('scr_profile', JSON.stringify({ name: 'Old', lvl: 15, xp: 40, sp: 0, prest: 30, streak: 0 })); } });
+  const op = await open(octx, BASE);
+  check('people who prestiged before the level reset go back to level 1 once', await op.evaluate(`UI.prof().lvl === 1 && UI.prof().xp === 0 && UI.prof().prest === 30 && document.getElementById('lvl').textContent === 'LV 1'`));
+  await op.evaluate(`(()=>{ const p = UI.prof(); p.lvl = 4; localStorage.setItem('scr_profile', JSON.stringify(p)); })()`); await op.reload(); await op.waitForTimeout(300);
+  check('...and only once', await op.evaluate(`UI.prof().lvl === 4`));
+  await octx.close();
   check('skill tree runs without errors', sk.errors.length === 0, sk.errors.join(' | '));
   await sctx.close();
 
