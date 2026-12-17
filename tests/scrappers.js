@@ -164,6 +164,18 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const seen = new Set([pic(null)]);
     for (const c of CLASSES) { seen.add(pic({c:c.id,s:'',n:{}})); for (const sb of c.subs) seen.add(pic({c:c.id,s:sb.id,n:{}})); }
     return seen.size === 1 + CLASSES.length * 9; })()`) && await sk.evaluate(`document.querySelectorAll('.sk-av').length >= 1`));
+  await sk.evaluate(`(()=>{ const p = UI.prof(); p.build = { c: 'gun', s: '', n: { g_aim: 2 } }; p.sp = 10; p.prest = 5; UI.openSkills(); })()`);
+  await until(sk, `UI.screen==='skills'`);
+  const gain = await sk.evaluate(`UI.prof().sp + buildSpent(UI.prof().build)`);
+  check('the Prestige button shows how many points it would cash in', await sk.evaluate(`document.getElementById('skPrestige').textContent.includes('+${gain}')`));
+  await sk.evaluate(`document.getElementById('skPrestige').click()`);
+  check('prestige turns every skill point into permanent base stats and resets the tree', await until(sk, `UI.prof().prest === 5 + ${gain} && UI.prof().sp === 0 && UI.prof().build === null`)
+    && await sk.evaluate(`(()=>{ const pp = UI.prof().prest, z = computeStats([]), s = computeStats([], null, pp);
+      return s.maxhp === Math.round(100 * (1 + pp * TUNE.prestHp)) && Math.abs(s.dmg - z.dmg * (1 + pp * TUNE.prestDmg)) < 1e-9 && s.speed > z.speed
+        && computeStats([], null, 1e6).maxhp === Math.round(100 * (1 + TUNE.prestCap * TUNE.prestHp))
+        && document.getElementById('skPrestige').disabled && document.getElementById('skStats').textContent.includes('Prestige ' + pp)
+        && makePlayer(0, { sk: null, pp }, 'human').st.maxhp === s.maxhp && makePlayer(1, { sk: null }, 'bot').st.maxhp === 100
+        && profileOf(makePlayer(0, { sk: null, pp }, 'human')).pp === pp; })()`));
   check('skill tree runs without errors', sk.errors.length === 0, sk.errors.join(' | '));
   await sctx.close();
 

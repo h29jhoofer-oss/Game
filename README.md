@@ -127,6 +127,8 @@ Pistol Whip · Trickster: Jester's Joy Buzzer (stuns) · Arcanist: Cryomancer's 
 Engineer: Scrapper's Wrench Swing · Medic: Plague Doctor's Miasma (poisons) · Ninja: Monk's Palm Strike
 (huge knockback, short stun) · Grenadier: Demolisher's Sledgehammer.
 
+**Prestige.** The ⭐ Prestige button in the skill tree cashes in every skill point you have, spent and unspent, for permanent base stats, and resets the tree. Each prestige point gives +0.5% max HP, +0.4% damage and +0.15% move speed, and only the first 200 points count (+100% HP, +80% damage, +30% speed). Prestige carries into online matches, and bots never have it. The rates and the cap are on the tuning page (Rules & traps → Prestige).
+
 **Your own shots are safe.** Your bullets pass through you and never curve toward you, and your own explosions push you (rocket jumps still work) but never hurt you. Switch it back on the tuning page (Rules & traps → Bullets).
 
 **Balance.** Bullets that pass through walls (Voidcaller, the Phantom card) lose half their damage

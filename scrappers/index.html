@@ -278,6 +278,9 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 .sk-mult .x { font-family: var(--font); font-weight: 400; color: #ff8a3d; font-size: 18px; }
 .sk-btns { display: flex; gap: 10px; }
 .sk-btns .btn { font-size: 20px; padding: 9px 18px 11px; }
+.btn.gold { background: linear-gradient(180deg, #ffe27a, #ffb52e); box-shadow: 0 6px 0 #a8740f, 0 0 18px rgba(255,200,60,.45), 0 10px 24px rgba(0,0,0,.35); }
+.btn.gold.off { filter: grayscale(.8) brightness(.8); cursor: default; }
+.sk-stats .pr { color: #ffd23f; font-weight: 800; }
 #skBody { flex: 1; margin-top: 14px; min-height: 0; }
 /* class choice */
 .sk-classes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; height: 100%; }
@@ -497,7 +500,7 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
         <h2>SKILL TREE</h2>
         <div class="sk-pts"><b id="skPts">0</b> ⭐ <span>skill points</span></div>
         <div class="sk-mult" id="skMult"></div>
-        <div class="sk-btns"><button class="btn ghost" id="skReset">↺ Reset</button><button class="btn mint" id="skClose">Done</button></div>
+        <div class="sk-btns"><button class="btn gold" id="skPrestige" title="Trade every skill point for permanent base stats">⭐ Prestige</button><button class="btn ghost" id="skReset">↺ Reset</button><button class="btn mint" id="skClose">Done</button></div>
       </div>
       <div id="skBody"></div>
       <div class="sk-stats" id="skStats"></div>
@@ -558,13 +561,13 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 </div>
 <script src="peerjs.min.js?v=71b714527d"></script>
 <script src="audio.js?v=f0c333d278"></script>
-<script src="cards.js?v=933b12e448"></script>
+<script src="cards.js?v=e09075ec8f"></script>
 <script src="skills.js?v=c9e4651c36"></script>
-<script src="tune.js?v=1c64444bc4"></script>
+<script src="tune.js?v=61e49fbe51"></script>
 <script src="relay.js?v=5a18749f58"></script>
 <script src="net.js?v=5e3491ee7b"></script>
-<script src="game.js?v=e45374c791"></script>
+<script src="game.js?v=ee521266a8"></script>
 <script src="world.js?v=f5c4589e34"></script>
-<script src="ui.js?v=f644645ea4"></script>
+<script src="ui.js?v=8c1b8db00e"></script>
 </body>
 </html>
